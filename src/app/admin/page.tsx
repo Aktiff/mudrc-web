@@ -13,7 +13,7 @@ import { readEvents, readRegistrations } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboard() {
-  const { session, grantedEventSlugs } = await getServerAdminContext();
+  const { session, grantedEventSlugs, grantedQuizIds } = await getServerAdminContext();
   const isModerator = session?.role === "moderator";
 
   if (!isModerator) {
@@ -38,7 +38,7 @@ export default async function AdminDashboard() {
       <h1 className="font-display text-4xl text-brand-text tracking-wide mb-1">Prehľad</h1>
       <p className="text-brand-muted text-sm mb-8">
         {isModerator
-          ? `Vitaj, ${session?.username}. Vidíš len podniky, kde máš moderátorské práva.`
+          ? `Vitaj, ${session?.username}. Vidíš len podniky a kvízy, ku ktorým máš moderátorský prístup.`
           : "Vitaj v admin rozhraní Mudrc kvíz"}
       </p>
 
@@ -47,12 +47,22 @@ export default async function AdminDashboard() {
           <div className="text-brand-muted text-xs uppercase tracking-wider mb-1">Udalosti</div>
           <div className="font-display text-4xl text-brand-text">{events.length}</div>
         </div>
-        <div className="bg-brand-card rounded-2xl border border-brand-border p-6">
-          <div className="text-brand-muted text-xs uppercase tracking-wider mb-1">Tímov v ligách</div>
-          <div className="font-display text-4xl text-brand-text">
-            {events.reduce((sum, e) => sum + e.leagueTable.length, 0)}
+        {isModerator ? (
+          <Link
+            href="/admin/hotove-kvizy"
+            className="bg-brand-card rounded-2xl border border-brand-border p-6 hover:border-brand-orange transition-colors block"
+          >
+            <div className="text-brand-muted text-xs uppercase tracking-wider mb-1">Povolené kvízy</div>
+            <div className="font-display text-4xl text-brand-text">{grantedQuizIds.length}</div>
+          </Link>
+        ) : (
+          <div className="bg-brand-card rounded-2xl border border-brand-border p-6">
+            <div className="text-brand-muted text-xs uppercase tracking-wider mb-1">Tímov v ligách</div>
+            <div className="font-display text-4xl text-brand-text">
+              {events.reduce((sum, e) => sum + e.leagueTable.length, 0)}
+            </div>
           </div>
-        </div>
+        )}
         <div className="bg-brand-card rounded-2xl border border-brand-border p-6">
           <div className="text-brand-muted text-xs uppercase tracking-wider mb-1">Odohraných kvízov</div>
           <div className="font-display text-4xl text-brand-text">

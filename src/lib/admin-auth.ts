@@ -153,7 +153,8 @@ export function moderatorPageAllowed(pathname: string): boolean {
   if (pathname === "/admin" || pathname === "/admin/") return true;
   if (pathname === "/admin/login" || pathname.startsWith("/admin/login/")) return true;
   if (pathname === "/admin/udalosti" || pathname.startsWith("/admin/udalosti/")) return true;
-  // Play presentations only — not the quiz editor list root for creating content
+  // Allowed quizzes list + play presentations only — never the quiz editor or question bank
+  if (pathname === "/admin/hotove-kvizy" || pathname === "/admin/hotove-kvizy/") return true;
   if (/^\/admin\/hotove-kvizy\/[^/]+\/prehrat\/?$/.test(pathname)) return true;
   return false;
 }
