@@ -27,6 +27,7 @@ import {
   moderatorCanAccessEvent,
   moderatorCanAccessQuiz,
   moderatorCanEditSavedScores,
+  moderatorCanViewSavedResult,
   revokeModeratorAccess,
   revokeModeratorQuizAccess,
   revokeQuizGrantsForDeletedQuiz,
@@ -157,8 +158,76 @@ async function run() {
   assert.equal(moderatorApiAllowed("/api/admin/quiz-library/abc123", "DELETE"), false);
   assert.equal(moderatorApiAllowed("/api/admin/quiz-library/abc123/offline", "GET"), true);
   assert.equal(moderatorApiAllowed("/api/admin/quiz-library/abc123/backup", "GET"), false);
+  assert.equal(moderatorApiAllowed("/api/admin/events/novella-pizza/kviz/30-11-2026", "GET"), true);
+  assert.equal(moderatorApiAllowed("/api/admin/events/novella-pizza/kviz/30-11-2026/", "GET"), true);
+  assert.equal(moderatorApiAllowed("/api/admin/events/novella-pizza/kviz/30-11-2026", "DELETE"), false);
   assert.equal(moderatorApiAllowed("/api/admin/moderators", "GET"), false);
   assert.equal(moderatorApiAllowed("/api/admin/moderators", "PUT"), false);
+
+  // 8. Result detail visibility: granted venue + (own save OR granted library quiz); fail-closed otherwise
+  await setModeratorPermissions({
+    username: "Simona",
+    eventSlugs: ["novella-pizza"],
+    quizIds: ["quiz-granted"],
+    grantedBy: "owner",
+  });
+
+  // Own saved result with granted quiz -> allowed
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "novella-pizza", {
+      savedBy: "Simona",
+      libraryQuizId: "quiz-granted",
+    }),
+    true
+  );
+  // Own saved result even if library quiz grant was later revoked -> allowed
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "novella-pizza", {
+      savedBy: "simona",
+      libraryQuizId: "quiz-revoked",
+    }),
+    true
+  );
+  // Own saved Canva result -> allowed
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "novella-pizza", {
+      savedBy: "Simona",
+      libraryQuizId: "__canvas__",
+    }),
+    true
+  );
+  // Granted library quiz saved by owner on granted venue -> allowed
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "novella-pizza", {
+      savedBy: "owner",
+      libraryQuizId: "quiz-granted",
+    }),
+    true
+  );
+  // Ungranted library quiz saved by owner on granted venue -> denied (fail-closed)
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "novella-pizza", {
+      savedBy: "owner",
+      libraryQuizId: "quiz-ungranted",
+    }),
+    false
+  );
+  // Owner Canva result on granted venue -> denied (fail-closed)
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "novella-pizza", {
+      savedBy: "owner",
+      libraryQuizId: "__canvas__",
+    }),
+    false
+  );
+  // Ungranted venue -> denied even if savedBy matches or quiz is granted
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "alipub", {
+      savedBy: "Simona",
+      libraryQuizId: "quiz-granted",
+    }),
+    false
+  );
 
   console.log("All moderator quiz allowlist checks passed.");
 }

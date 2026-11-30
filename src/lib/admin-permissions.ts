@@ -6,6 +6,7 @@ import {
   moderatorCanAccessQuiz,
   moderatorCanEditSavedScores,
   moderatorCanSaveNewScores,
+  moderatorCanViewSavedResult,
 } from "@/lib/moderator-grants";
 
 export function requireAdminSession(req: NextRequest): AdminSession | NextResponse {
@@ -51,6 +52,23 @@ export async function requireQuizAccess(
   if (!(await moderatorCanAccessQuiz(session.username, quizId))) {
     return NextResponse.json(
       { error: "Nemáš prístup k tomuto kvízu." },
+      { status: 403 }
+    );
+  }
+  return session;
+}
+
+export async function requireQuizResultReadAccess(
+  req: NextRequest,
+  eventSlug: string,
+  result: { savedBy?: string | null; libraryQuizId?: string | null }
+): Promise<AdminSession | NextResponse> {
+  const session = requireAdminSession(req);
+  if (session instanceof NextResponse) return session;
+  if (session.role === "owner") return session;
+  if (!(await moderatorCanViewSavedResult(session.username, eventSlug, result))) {
+    return NextResponse.json(
+      { error: "Nemáš prístup k výsledkom tohto kvízu." },
       { status: 403 }
     );
   }

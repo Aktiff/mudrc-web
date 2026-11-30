@@ -8,7 +8,7 @@ import { isValidStoredEvent } from "@/lib/event-normalize";
 import { rebuildLeagueFromPastResults } from "@/lib/league-rebuild";
 import seedEventsBundle from "@/data/events.json";
 import { writeAppStorageBlob, readAppStorageBlob, readAppStorageBlobHistory } from "@/lib/blob-app-storage";
-import { findQuizResult, mergePastResults, normalizeDateKey, quizResultKey } from "@/lib/quiz-result-key";
+import { decodeQuizParam, findQuizResult, mergePastResults, normalizeDateKey, quizResultKey } from "@/lib/quiz-result-key";
 import { replaceTeamLabel } from "@/lib/poll";
 import { splitVenueQuizType } from "@/lib/quiz-type";
 import { registrationMatchesEvent } from "@/lib/registration-utils";
@@ -864,7 +864,8 @@ export async function deleteStoredQuiz(eventSlug: string, quizParam: string): Pr
 }
 
 export async function readStoredQuiz(eventSlug: string, quizParam: string): Promise<StoredQuiz | null> {
-  const key = normalizeDateKey(quizParam);
+  const decoded = decodeQuizParam(quizParam);
+  const key = normalizeDateKey(decoded);
   const quizzes = await loadQuizzes();
   return (
     quizzes.find(
@@ -872,8 +873,8 @@ export async function readStoredQuiz(eventSlug: string, quizParam: string): Prom
         quiz.eventSlug === eventSlug &&
         (quiz.id === key ||
           normalizeDateKey(quiz.date) === key ||
-          quiz.id === quizParam ||
-          quiz.date.trim() === quizParam)
+          quiz.id === decoded ||
+          quiz.date.trim() === decoded)
     ) ?? null
   );
 }

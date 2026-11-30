@@ -37,7 +37,7 @@ function moderatorApiAllowed(pathname: string, method: string): boolean {
   if (/^\/api\/admin\/events\/[^/]+\/deck$/.test(pathname) && m === "GET") return true;
   if (/^\/api\/admin\/events\/[^/]+\/kviz$/.test(pathname) && m === "POST") return true;
   if (
-    /^\/api\/admin\/events\/[^/]+\/kviz\/[^/]+$/.test(pathname) &&
+    /^\/api\/admin\/events\/[^/]+\/kviz\/[^/]+\/?$/.test(pathname) &&
     (m === "GET" || m === "PUT" || m === "PATCH")
   ) {
     return true;
