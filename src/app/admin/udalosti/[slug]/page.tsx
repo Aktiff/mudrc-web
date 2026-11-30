@@ -1513,12 +1513,13 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         <button className={tabClass("vysledky")} onClick={() => setTab("vysledky")}>
           Výsledky (
           {isModerator
-            ? form.pastResults.filter(
-                (r) =>
-                  r.savedBy?.trim().toLowerCase() === session?.username.trim().toLowerCase() ||
-                  (isAssignedLibraryQuiz(r.libraryQuizId) &&
-                    Boolean(session?.grantedQuizIds?.includes(r.libraryQuizId!)))
-              ).length
+            ? (() => {
+                const moderatorKey = session?.username?.trim().toLowerCase() ?? "";
+                if (!moderatorKey) return 0;
+                return form.pastResults.filter(
+                  (r) => r.savedBy?.trim().toLowerCase() === moderatorKey
+                ).length;
+              })()
             : form.pastResults.length}
           )
         </button>
@@ -2479,19 +2480,19 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         <div className="bg-brand-card rounded-2xl border border-brand-border p-6">
           <div className="space-y-2 mb-4">
             {(() => {
+              const moderatorKey = session?.username?.trim().toLowerCase() ?? "";
               const visibleResults = isModerator
-                ? form.pastResults.filter(
-                    (r) =>
-                      r.savedBy?.trim().toLowerCase() === session?.username.trim().toLowerCase() ||
-                      (isAssignedLibraryQuiz(r.libraryQuizId) &&
-                        Boolean(session?.grantedQuizIds?.includes(r.libraryQuizId!)))
-                  )
+                ? moderatorKey
+                  ? form.pastResults.filter(
+                      (r) => r.savedBy?.trim().toLowerCase() === moderatorKey
+                    )
+                  : []
                 : form.pastResults;
               if (visibleResults.length === 0) {
                 return (
                   <p className="text-brand-muted text-sm py-4 text-center">
                     {isModerator
-                      ? "Zatiaľ nemáš uložené žiadne výsledkové tabuľky."
+                      ? "Zatiaľ nemáš uložené žiadne vlastné výsledkové tabuľky."
                       : "Zatiaľ žiadne výsledky."}
                   </p>
                 );

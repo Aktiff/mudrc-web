@@ -164,7 +164,7 @@ async function run() {
   assert.equal(moderatorApiAllowed("/api/admin/moderators", "GET"), false);
   assert.equal(moderatorApiAllowed("/api/admin/moderators", "PUT"), false);
 
-  // 8. Result detail visibility: granted venue + (own save OR granted library quiz); fail-closed otherwise
+  // 8. Result detail visibility: granted venue + own save (savedBy-only); fail-closed otherwise
   await setModeratorPermissions({
     username: "Simona",
     eventSlugs: ["novella-pizza"],
@@ -180,10 +180,10 @@ async function run() {
     }),
     true
   );
-  // Own saved result even if library quiz grant was later revoked -> allowed
+  // Own saved result (case/whitespace normalized) even if library quiz grant was later revoked -> allowed
   assert.equal(
     await moderatorCanViewSavedResult("Simona", "novella-pizza", {
-      savedBy: "simona",
+      savedBy: "  simona  ",
       libraryQuizId: "quiz-revoked",
     }),
     true
@@ -196,13 +196,29 @@ async function run() {
     }),
     true
   );
-  // Granted library quiz saved by owner on granted venue -> allowed
+  // Granted library quiz saved by owner on granted venue -> denied (savedBy-only)
   assert.equal(
     await moderatorCanViewSavedResult("Simona", "novella-pizza", {
       savedBy: "owner",
       libraryQuizId: "quiz-granted",
     }),
-    true
+    false
+  );
+  // Granted library quiz saved by another moderator on granted venue -> denied
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "novella-pizza", {
+      savedBy: "InyModerator",
+      libraryQuizId: "quiz-granted",
+    }),
+    false
+  );
+  // Granted library quiz with missing savedBy on granted venue -> denied
+  assert.equal(
+    await moderatorCanViewSavedResult("Simona", "novella-pizza", {
+      savedBy: undefined,
+      libraryQuizId: "quiz-granted",
+    }),
+    false
   );
   // Ungranted library quiz saved by owner on granted venue -> denied (fail-closed)
   assert.equal(

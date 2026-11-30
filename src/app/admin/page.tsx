@@ -32,6 +32,13 @@ export default async function AdminDashboard() {
     ? registrations
     : mergeRegistrationsWithPayBookings(registrations, payTeams);
   const sortedEvents = sortEventsForAdminOverview(events);
+  const moderatorKey = isModerator ? session?.username.trim().toLowerCase() ?? "" : "";
+  const visibleResultsCount = (pastResults: { savedBy?: string }[] | undefined) => {
+    const rows = pastResults ?? [];
+    if (!isModerator) return rows.length;
+    if (!moderatorKey) return 0;
+    return rows.filter((r) => r.savedBy?.trim().toLowerCase() === moderatorKey).length;
+  };
 
   return (
     <div className="w-full">
@@ -64,9 +71,11 @@ export default async function AdminDashboard() {
           </div>
         )}
         <div className="bg-brand-card rounded-2xl border border-brand-border p-6">
-          <div className="text-brand-muted text-xs uppercase tracking-wider mb-1">Odohraných kvízov</div>
+          <div className="text-brand-muted text-xs uppercase tracking-wider mb-1">
+            {isModerator ? "Uložených výsledkov" : "Odohraných kvízov"}
+          </div>
           <div className="font-display text-4xl text-brand-text">
-            {events.reduce((sum, e) => sum + e.pastResults.length, 0)}
+            {events.reduce((sum, e) => sum + visibleResultsCount(e.pastResults), 0)}
           </div>
         </div>
       </div>
@@ -121,7 +130,7 @@ export default async function AdminDashboard() {
                   {formatEuroAmount(estimatedEntryRevenue(e.entryFee, regTotals.players))}
                 </div>
                 <div className="text-brand-muted-light text-xs mt-0.5">
-                  {e.leagueTable.length} v lige · {e.pastResults.length} kvízov
+                  {e.leagueTable.length} v lige · {visibleResultsCount(e.pastResults)} kvízov
                 </div>
               </div>
             </div>

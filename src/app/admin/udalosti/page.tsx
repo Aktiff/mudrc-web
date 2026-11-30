@@ -39,6 +39,13 @@ export default async function AdminUdalostitPage() {
     console.error("admin events polls:", error);
   }
   const sortedEvents = sortEventsForAdminOverview(events);
+  const moderatorKey = isModerator ? session?.username.trim().toLowerCase() ?? "" : "";
+  const visibleResultsCount = (pastResults: { savedBy?: string }[] | undefined) => {
+    const rows = pastResults ?? [];
+    if (!isModerator) return rows.length;
+    if (!moderatorKey) return 0;
+    return rows.filter((r) => r.savedBy?.trim().toLowerCase() === moderatorKey).length;
+  };
 
   return (
     <div className="w-full min-w-0">
@@ -142,7 +149,7 @@ export default async function AdminUdalostitPage() {
                     </>
                   )}
                   <span className="text-brand-muted-light">
-                    {(e.leagueTable ?? []).length} v lige · {(e.pastResults ?? []).length} výsledkov
+                    {(e.leagueTable ?? []).length} v lige · {visibleResultsCount(e.pastResults)} výsledkov
                   </span>
                 </div>
                 <Link href={`/admin/udalosti/${e.slug}`} aria-label={`Otvoriť ${e.venue}`} className="text-brand-muted-light hover:text-brand-orange">

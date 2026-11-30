@@ -2,7 +2,6 @@ import fs from "fs";
 import path from "path";
 import { readAppStorageBlob, writeAppStorageBlob } from "@/lib/blob-app-storage";
 import { findModeratorByUsername } from "@/lib/admin-auth";
-import { isAssignedLibraryQuiz } from "@/lib/quiz-result-library";
 import { shouldWriteBlob } from "@/lib/storage";
 
 export type ModeratorGrant = {
@@ -333,9 +332,10 @@ export async function moderatorCanAccessQuiz(username: string, quizId: string): 
 }
 
 /**
- * Moderator may open a saved quiz result only on a granted venue AND when either:
- * - they saved the result themselves (kept accessible even if the library quiz grant is later revoked), OR
- * - the result is linked to a library quiz currently granted to them.
+ * Moderator may open a saved quiz result only on a granted venue AND when
+ * they saved the result themselves (case-normalized username match).
+ * Keeps own saves accessible even if the library quiz grant is later revoked,
+ * while never exposing results saved by the owner or other moderators.
  */
 export async function moderatorCanViewSavedResult(
   username: string,
@@ -345,13 +345,7 @@ export async function moderatorCanViewSavedResult(
   if (!(await moderatorCanAccessEvent(username, eventSlug))) return false;
   const normalizedUser = username.trim().toLowerCase();
   if (!normalizedUser) return false;
-  if (result.savedBy && result.savedBy.trim().toLowerCase() === normalizedUser) {
-    return true;
-  }
-  if (isAssignedLibraryQuiz(result.libraryQuizId)) {
-    return moderatorCanAccessQuiz(username, result.libraryQuizId!.trim());
-  }
-  return false;
+  return Boolean(result.savedBy && result.savedBy.trim().toLowerCase() === normalizedUser);
 }
 
 /**
@@ -371,7 +365,8 @@ export async function moderatorCanEditSavedScores(
 ): Promise<boolean> {
   const grant = await getGrant(username, eventSlug);
   if (!grant) return false;
-  if (!savedBy || savedBy.toLowerCase() !== username.trim().toLowerCase()) return false;
+  const normalizedUser = username.trim().toLowerCase();
+  if (!normalizedUser || !savedBy || savedBy.trim().toLowerCase() !== normalizedUser) return false;
   if (!savedAt) return false;
   const savedMs = Date.parse(savedAt);
   const grantedMs = Date.parse(grant.grantedAt);
