@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import QuizLibraryEditor from "@/components/QuizLibraryEditor";
+import { getServerAdminSession } from "@/lib/admin-session-server";
 import { describeQuizContent } from "@/lib/quiz-template";
 import { buildPresentationSlides } from "@/lib/quiz-presentation";
 import { readLibraryQuiz } from "@/lib/quiz-library-storage";
@@ -11,6 +12,9 @@ export const dynamic = "force-dynamic";
 type PageProps = { params: { id: string } };
 
 export default async function HotovyKvizDetailPage({ params }: PageProps) {
+  const session = getServerAdminSession();
+  if (!session) redirect("/admin/login");
+  if (session.role !== "owner") redirect("/admin/hotove-kvizy");
   let quiz: Awaited<ReturnType<typeof readLibraryQuiz>> = null;
   try {
     quiz = await readLibraryQuiz(params.id);

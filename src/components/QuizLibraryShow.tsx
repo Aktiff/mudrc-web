@@ -13,6 +13,7 @@ import {
   type MutableRefObject,
 } from "react";
 import { Maximize2 } from "lucide-react";
+import { useAdminSession } from "@/hooks/useAdminSession";
 import { formatEventDateLabel, quizIntervalDays, type QuizEvent } from "@/lib/data";
 import { playbackMediaSrc } from "@/lib/media-url";
 import { attachVolumeWheel } from "@/lib/media-volume";
@@ -807,6 +808,7 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
   const [rulesTerm, setRulesTerm] = useState("");
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
+  const { isModerator } = useAdminSession();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -824,18 +826,37 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
     let cancelled = false;
     const signal = AbortSignal.timeout(20000);
     Promise.all([
-      fetch(`/api/admin/quiz-library/${quizId}?_=${Date.now()}`, { cache: "no-store", signal }).then((r) =>
-        r.ok ? r.json() : null
-      ),
-      fetch(`/api/admin/events?_=${Date.now()}`, { cache: "no-store", signal }).then((r) =>
+      fetch(`/api/admin/quiz-library/${quizId}?_=${Date.now()}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+        signal,
+      }).then(async (r) => {
+        const body = await r.json().catch(() => null);
+        if (!r.ok) {
+          return {
+            ok: false as const,
+            error:
+              typeof (body as { error?: unknown } | null)?.error === "string"
+                ? (body as { error: string }).error
+                : "Kvíz sa nepodarilo načítať.",
+          };
+        }
+        return { ok: true as const, data: body };
+      }),
+      fetch(`/api/admin/events?_=${Date.now()}`, { cache: "no-store", credentials: "same-origin", signal }).then((r) =>
         r.ok ? r.json() : { events: [] }
       ),
     ])
-      .then(([quizData, eventsData]) => {
+      .then(([quizRes, eventsData]) => {
         if (cancelled) return;
         try {
-          setQuiz(quizData ? parseQuizPayload(quizData) : null);
-          setLoadError(quizData ? "" : "Kvíz sa nepodarilo načítať.");
+          if (!quizRes.ok) {
+            setQuiz(null);
+            setLoadError(quizRes.error);
+          } else {
+            setQuiz(quizRes.data ? parseQuizPayload(quizRes.data) : null);
+            setLoadError(quizRes.data ? "" : "Kvíz sa nepodarilo načítať.");
+          }
         } catch (error) {
           setQuiz(null);
           setLoadError(error instanceof Error ? error.message : "Kvíz sa nepodarilo načítať.");
@@ -1157,8 +1178,11 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
     return (
       <div className="fixed inset-0 z-[9999] bg-[#060606] flex flex-col items-center justify-center gap-4 text-white px-6 text-center">
         <p>{loadError || "Žiadne otázky. Doplň ich v editore."}</p>
-        <Link href={`/admin/hotove-kvizy/${quizId}`} className="text-[#f0c800] underline">
-          Späť do editora
+        <Link
+          href={isModerator ? "/admin/hotove-kvizy" : `/admin/hotove-kvizy/${quizId}`}
+          className="text-[#f0c800] underline"
+        >
+          {isModerator ? "Späť na kvízy" : "Späť do editora"}
         </Link>
       </div>
     );
@@ -1246,8 +1270,11 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
           <p className="text-center text-white/40 text-xs">
             Offline ZIP na disk — otvoríš index.html bez internetu pri výpadku siete.
           </p>
-          <Link href={`/admin/hotove-kvizy/${quizId}`} className="block text-center text-white/50 text-sm hover:text-white">
-            Späť do editora
+          <Link
+            href={isModerator ? "/admin/hotove-kvizy" : `/admin/hotove-kvizy/${quizId}`}
+            className="block text-center text-white/50 text-sm hover:text-white"
+          >
+            {isModerator ? "Späť na kvízy" : "Späť do editora"}
           </Link>
         </div>
 

@@ -1,30 +1,62 @@
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
+import { redirect } from "next/navigation";
+import { BookOpen, ShieldCheck } from "lucide-react";
 import HotoveKvizyList from "@/components/HotoveKvizyList";
+import { getServerAdminContext } from "@/lib/admin-session-server";
+import { readModeratorQuizGrants } from "@/lib/moderator-grants";
 
 export const dynamic = "force-dynamic";
 
-export default function HotoveKvizyPage() {
+export default async function HotoveKvizyPage() {
+  const { session } = await getServerAdminContext();
+  if (!session) redirect("/admin/login");
+  const isModerator = session.role === "moderator";
+
+  const moderatorsByQuizId: Record<string, string[]> = {};
+  if (!isModerator) {
+    const quizGrants = await readModeratorQuizGrants().catch(() => []);
+    for (const grant of quizGrants) {
+      const list = moderatorsByQuizId[grant.quizId] ?? [];
+      if (!list.includes(grant.username)) list.push(grant.username);
+      moderatorsByQuizId[grant.quizId] = list;
+    }
+  }
+
   return (
     <div className="w-full">
       <div className="mb-10 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5 sm:gap-6">
         <div className="min-w-0">
           <h1 className="font-display text-4xl text-brand-text tracking-wide mb-1">Kvízy</h1>
           <p className="text-brand-muted text-sm max-w-3xl leading-relaxed">
-            Knižnica kvízov. Otvor kvíz, uprav otázky alebo ho prehraj na projektore.
+            {isModerator
+              ? "Kvízy, ktoré máš pridelené. Môžeš ich prehrať na projektore, pozrieť správne odpovede alebo stiahnuť offline prezentáciu."
+              : "Knižnica kvízov. Otvor kvíz, uprav otázky alebo ho prehraj na projektore."}
           </p>
         </div>
-        <div className="flex flex-col gap-3 shrink-0 self-start sm:mt-1">
-          <Link
-            href="/admin/hotove-kvizy/banka"
-            className="btn-primary text-sm py-2.5 px-5 inline-flex items-center gap-2"
-          >
-            <BookOpen className="w-4 h-4" />
-            Banka otázok
-          </Link>
-        </div>
+        {!isModerator && (
+          <div className="flex flex-wrap items-center gap-3 shrink-0 self-start sm:mt-1">
+            <Link
+              href="/admin/moderatori"
+              className="btn-outline text-sm py-2.5 px-5 inline-flex items-center gap-2"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              Moderátori
+            </Link>
+            <Link
+              href="/admin/hotove-kvizy/banka"
+              className="btn-primary text-sm py-2.5 px-5 inline-flex items-center gap-2"
+            >
+              <BookOpen className="w-4 h-4" />
+              Banka otázok
+            </Link>
+          </div>
+        )}
       </div>
-      <HotoveKvizyList />
+      <HotoveKvizyList
+        role={session.role}
+        username={session.username}
+        moderatorsByQuizId={moderatorsByQuizId}
+      />
     </div>
   );
 }

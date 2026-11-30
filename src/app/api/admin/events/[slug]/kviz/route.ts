@@ -15,6 +15,7 @@ import { revalidatePublicEventPaths } from "@/lib/revalidate-public";
 import { futureQuizMatchesDate, nextGeneralDateSkippingSpecials } from "@/lib/future-quizzes";
 import { quizTypeOrDefault } from "@/lib/quiz-type";
 import { requireScoreCreateAccess, scoreSaverFields } from "@/lib/admin-permissions";
+import { moderatorCanAccessQuiz } from "@/lib/moderator-grants";
 import {
   hasQuizForDate,
   readAllEventsRaw,
@@ -55,6 +56,15 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
   const resultId = normalizeDateKey(date);
 
   if (isAssignedLibraryQuiz(normalizedLibraryQuizId)) {
+    if (
+      session.role === "moderator" &&
+      !(await moderatorCanAccessQuiz(session.username, normalizedLibraryQuizId!))
+    ) {
+      return NextResponse.json(
+        { error: "Nemáš prístup k vybranému kvízu." },
+        { status: 403 }
+      );
+    }
     const [storedQuizzes, { events }] = await Promise.all([readAllStoredQuizzes(), readAllEventsRaw()]);
     const usages = buildQuizUsageMap(storedQuizzes, events).get(normalizedLibraryQuizId!) ?? [];
     const played = collectPlayedTeamNames(usages);

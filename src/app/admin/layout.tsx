@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Armchair, BarChart3, Calendar, ClipboardList, LayoutDashboard, LogOut, MonitorPlay, Users } from "lucide-react";
+import { Armchair, BarChart3, Calendar, ClipboardList, LayoutDashboard, LogOut, MonitorPlay, ShieldCheck, Users } from "lucide-react";
 import { MediaVolumeHint } from "@/components/VolumeMedia";
 import { useAdminSession } from "@/hooks/useAdminSession";
 
@@ -32,6 +32,7 @@ const ownerNavItems = [
     exact: false,
     isActive: (pathname: string) => pathname.startsWith("/admin/zasadacie"),
   },
+  { href: "/admin/moderatori", label: "Moderátori", icon: ShieldCheck, exact: false },
 ];
 
 const moderatorNavItems = [
@@ -44,12 +45,19 @@ const moderatorNavItems = [
     isActive: (pathname: string) =>
       pathname.startsWith("/admin/udalosti") && !pathname.includes("/prezentacia-kvizu"),
   },
+  {
+    href: "/admin/hotove-kvizy",
+    label: "Kvízy",
+    icon: MonitorPlay,
+    exact: false,
+    isActive: (pathname: string) => pathname.startsWith("/admin/hotove-kvizy"),
+  },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, isModerator } = useAdminSession();
+  const { session, loading: sessionLoading, isModerator } = useAdminSession();
   const isFullscreen =
     pathname.includes("/prezentacia") || /\/hotove-kvizy\/[^/]+\/prehrat$/.test(pathname);
 
@@ -67,7 +75,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     router.push("/admin/login");
   };
 
-  const navItems = isModerator ? moderatorNavItems : ownerNavItems;
+  const navItems = sessionLoading ? [] : isModerator ? moderatorNavItems : ownerNavItems;
 
   const linkClass = (active: boolean) =>
     `flex items-center gap-2 lg:gap-3 px-3 py-2 lg:py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${

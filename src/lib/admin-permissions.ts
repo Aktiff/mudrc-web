@@ -3,6 +3,7 @@ import type { AdminSession } from "@/lib/admin-auth";
 import { getAdminSessionFromRequest } from "@/lib/admin-session";
 import {
   moderatorCanAccessEvent,
+  moderatorCanAccessQuiz,
   moderatorCanEditSavedScores,
   moderatorCanSaveNewScores,
 } from "@/lib/moderator-grants";
@@ -34,6 +35,22 @@ export async function requireEventAccess(
   if (!(await moderatorCanAccessEvent(session.username, eventSlug))) {
     return NextResponse.json(
       { error: "Nemáš prístup k tejto udalosti." },
+      { status: 403 }
+    );
+  }
+  return session;
+}
+
+export async function requireQuizAccess(
+  req: NextRequest,
+  quizId: string
+): Promise<AdminSession | NextResponse> {
+  const session = requireAdminSession(req);
+  if (session instanceof NextResponse) return session;
+  if (session.role === "owner") return session;
+  if (!(await moderatorCanAccessQuiz(session.username, quizId))) {
+    return NextResponse.json(
+      { error: "Nemáš prístup k tomuto kvízu." },
       { status: 403 }
     );
   }

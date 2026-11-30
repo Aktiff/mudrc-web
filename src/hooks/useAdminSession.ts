@@ -6,6 +6,7 @@ export type ClientAdminSession = {
   role: "owner" | "moderator";
   username: string;
   grantedEventSlugs?: string[];
+  grantedQuizIds?: string[];
   moderators?: string[];
 };
 

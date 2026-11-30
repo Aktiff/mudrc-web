@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOwnerSession } from "@/lib/admin-permissions";
 import { countFilledQuizQuestions } from "@/lib/quiz-library";
 import { readQuizLibraryBackup, restoreLibraryQuizFromBackup } from "@/lib/quiz-library-storage";
 
@@ -7,7 +8,9 @@ export const dynamic = "force-dynamic";
 
 type RouteContext = { params: { id: string } };
 
-export async function GET(_req: NextRequest, { params }: RouteContext) {
+export async function GET(req: NextRequest, { params }: RouteContext) {
+  const ownerOrRes = requireOwnerSession(req);
+  if (ownerOrRes instanceof NextResponse) return ownerOrRes;
   try {
     const backup = await readQuizLibraryBackup(params.id);
     if (!backup) {
@@ -21,7 +24,9 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function POST(_req: NextRequest, { params }: RouteContext) {
+export async function POST(req: NextRequest, { params }: RouteContext) {
+  const ownerOrRes = requireOwnerSession(req);
+  if (ownerOrRes instanceof NextResponse) return ownerOrRes;
   try {
     const restored = await restoreLibraryQuizFromBackup(params.id);
     if (!restored) {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown } from "lucide-react";
 import Link from "next/link";
+import { useAdminSession } from "@/hooks/useAdminSession";
 import { quizLibraryListRequestUrl, type LibraryQuizListItem } from "@/lib/quiz-library-client";
 import { questionCountLabel } from "@/lib/quiz-library";
 import { formatAveragePoints } from "@/lib/quiz-library-usage";
@@ -38,6 +39,7 @@ export default function LibraryQuizPicker({
   variant = "default",
   invalid = false,
 }: Props) {
+  const { isModerator } = useAdminSession();
   const [options, setOptions] = useState<QuizOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -161,7 +163,7 @@ export default function LibraryQuizPicker({
           </p>
         </div>
         <Link href="/admin/hotove-kvizy" className="text-xs font-semibold text-brand-orange-readable hover:underline">
-          Spravovať knižnicu →
+          {isModerator ? "Moje kvízy →" : "Spravovať knižnicu →"}
         </Link>
       </div>
 
@@ -247,11 +249,17 @@ export default function LibraryQuizPicker({
 
       {!loading && !loadError && options.length === 0 && (
         <p className="text-sm text-brand-muted">
-          Knižnica je prázdna. Môžeš použiť „Kvíz v Canve“ alebo{" "}
-          <Link href="/admin/hotove-kvizy" className="text-brand-orange-readable underline">
-            vytvoriť hotový kvíz
-          </Link>
-          .
+          {isModerator ? (
+            <>Nemáš pridelené žiadne hotové kvízy. Môžeš použiť „Kvíz v Canve“ alebo požiadať majiteľa o pridelenie kvízu.</>
+          ) : (
+            <>
+              Knižnica je prázdna. Môžeš použiť „Kvíz v Canve“ alebo{" "}
+              <Link href="/admin/hotove-kvizy" className="text-brand-orange-readable underline">
+                vytvoriť hotový kvíz
+              </Link>
+              .
+            </>
+          )}
         </p>
       )}
     </div>

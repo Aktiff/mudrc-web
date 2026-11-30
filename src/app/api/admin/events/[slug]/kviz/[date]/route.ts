@@ -21,6 +21,7 @@ import {
   requireScoreEditAccess,
   scoreSaverFields,
 } from "@/lib/admin-permissions";
+import { moderatorCanAccessQuiz } from "@/lib/moderator-grants";
 
 import {
   deleteStoredQuiz,
@@ -370,6 +371,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { slug: stri
     existing.result.savedAt
   );
   if (sessionOrRes instanceof NextResponse) return sessionOrRes;
+  const session = sessionOrRes;
 
 
 
@@ -378,6 +380,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { slug: stri
   const previousLibraryQuizId = existing.result.libraryQuizId;
 
   if (isAssignedLibraryQuiz(normalizedLibraryQuizId)) {
+    if (
+      session.role === "moderator" &&
+      !(await moderatorCanAccessQuiz(session.username, normalizedLibraryQuizId!))
+    ) {
+      return NextResponse.json(
+        { error: "Nemáš prístup k vybranému kvízu." },
+        { status: 403 }
+      );
+    }
     const [storedQuizzes, { events }] = await Promise.all([readAllStoredQuizzes(), readAllEventsRaw()]);
     const usages =
       buildQuizUsageMap(storedQuizzes, events, { eventSlug: params.slug, quizResultId: quizId }).get(

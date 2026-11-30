@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireEventAccess, requireOwnerSession } from "@/lib/admin-permissions";
 import { readQuizDeck, saveQuizDeck } from "@/lib/quiz-deck-storage";
 import type { QuizDeck } from "@/lib/quiz-deck";
 import { readEvents } from "@/lib/storage";
@@ -11,7 +12,9 @@ async function getVenueTitle(slug: string): Promise<string> {
   return events.find((event) => event.slug === slug)?.venue ?? slug;
 }
 
-export async function GET(_req: NextRequest, { params }: { params: { slug: string } }) {
+export async function GET(req: NextRequest, { params }: { params: { slug: string } }) {
+  const sessionOrRes = await requireEventAccess(req, params.slug);
+  if (sessionOrRes instanceof NextResponse) return sessionOrRes;
   try {
     const venueTitle = await getVenueTitle(params.slug);
     const deck = await readQuizDeck(params.slug, venueTitle);
@@ -25,6 +28,8 @@ export async function GET(_req: NextRequest, { params }: { params: { slug: strin
 }
 
 export async function PUT(req: NextRequest, { params }: { params: { slug: string } }) {
+  const ownerOrRes = requireOwnerSession(req);
+  if (ownerOrRes instanceof NextResponse) return ownerOrRes;
   try {
     const body = (await req.json()) as Partial<QuizDeck>;
     const venueTitle = await getVenueTitle(params.slug);

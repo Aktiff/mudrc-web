@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { QuizEvent } from "@/lib/data";
-import { requireAdminSession } from "@/lib/admin-permissions";
+import { requireQuizAccess } from "@/lib/admin-permissions";
 import { listGrantedEventSlugs } from "@/lib/moderator-grants";
 import { normalizeLibraryQuiz } from "@/lib/quiz-library";
 import { readLibraryQuiz } from "@/lib/quiz-library-storage";
@@ -15,7 +15,7 @@ export const maxDuration = 60;
 type RouteContext = { params: { id: string } };
 
 export async function GET(req: NextRequest, { params }: RouteContext) {
-  const sessionOrRes = requireAdminSession(req);
+  const sessionOrRes = await requireQuizAccess(req, params.id);
   if (sessionOrRes instanceof NextResponse) return sessionOrRes;
   const session = sessionOrRes;
 
