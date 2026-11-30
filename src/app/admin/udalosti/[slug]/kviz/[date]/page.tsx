@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { ChevronLeft, Trash2, Pencil, X, Plus, Save } from "lucide-react";
 import type { QuizEvent, PastResultTeam } from "@/lib/data";
@@ -7,6 +7,7 @@ import { TeamAutocomplete } from "@/components/TeamAutocomplete";
 import { AdminDatePicker } from "@/components/AdminDatePicker";
 import LibraryQuizPicker from "@/components/LibraryQuizPicker";
 import { CANVAS_LIBRARY_QUIZ_ID, isCanvasLibraryQuiz } from "@/lib/quiz-result-library";
+import { decodeQuizParam } from "@/lib/quiz-result-key";
 import { useAdminSession } from "@/hooks/useAdminSession";
 
 type ResultDetail = {
@@ -100,12 +101,23 @@ function GuestFromTeam({
 }
 
 async function loadQuizDetail(slug: string, quizParam: string) {
+  const encodedParam = encodeURIComponent(decodeQuizParam(quizParam));
   const res = await fetch(
-    `/api/admin/events/${slug}/kviz/${quizParam}?_=${Date.now()}`,
+    `/api/admin/events/${encodeURIComponent(slug)}/kviz/${encodedParam}?_=${Date.now()}`,
     { cache: "no-store", credentials: "same-origin" }
   );
-  if (!res.ok) return null;
-  return res.json() as Promise<{ event: QuizEvent; result: ResultDetail & { teams: PastResultTeam[] } }>;
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    return {
+      data: null,
+      error:
+        typeof body?.error === "string" && body.error.trim()
+          ? body.error
+          : null,
+    };
+  }
+  const data = (await res.json()) as { event: QuizEvent; result: ResultDetail & { teams: PastResultTeam[] } };
+  return { data, error: null };
 }
 
 export default function AdminQuizDetailPage({ params }: { params: { slug: string; date: string } }) {
@@ -119,12 +131,20 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [rounds, setRounds] = useState(4);
-  const quizKey = decodeURIComponent(params.date);
+  const quizKey = decodeQuizParam(params.date);
   const canEditScores =
     isOwner ||
     (!!isModerator &&
       !!result?.savedBy &&
       result.savedBy.toLowerCase() === session?.username.toLowerCase());
+  const resultTeamNames = useMemo(
+    () => (result ? result.teams.map((team) => team.teamName) : []),
+    [result]
+  );
+  const pickerExcludeUsage = useMemo(
+    () => ({ eventSlug: params.slug, quizResultId: quizKey }),
+    [params.slug, quizKey]
+  );
 
   const [editDate, setEditDate] = useState("");
   const [editTeams, setEditTeams] = useState<EditRow[]>([]);
@@ -134,9 +154,9 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
 
   const loadData = async () => {
     setLoadError("");
-    const data = await loadQuizDetail(params.slug, params.date);
+    const { data, error } = await loadQuizDetail(params.slug, params.date);
     if (!data?.result?.teams?.length) {
-      setLoadError("Kvíz nebol nájdený. Skús ho pridať znova cez „Pridať kvíz“.");
+      setLoadError(error ?? "Kvíz nebol nájdený. Skús ho pridať znova cez „Pridať kvíz“.");
       setLoading(false);
       return;
     }
@@ -307,7 +327,7 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
         </div>
         <div className="flex items-center gap-2">
           <Link
-            href={`/admin/udalosti/${params.slug}/kviz/${encodeURIComponent(params.date)}/prezentacia`}
+            href={`/admin/udalosti/${encodeURIComponent(params.slug)}/kviz/${encodeURIComponent(quizKey)}/prezentacia`}
             className="text-sm font-semibold bg-yellow-400 hover:bg-yellow-300 text-black px-4 py-2 rounded-xl transition-colors"
           >
             Prezentácia
@@ -422,8 +442,8 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
           <LibraryQuizPicker
             value={assignmentLibraryQuizId}
             onChange={setAssignmentLibraryQuizId}
-            teamNames={result.teams.map((team) => team.teamName)}
-            excludeUsage={{ eventSlug: params.slug, quizResultId: quizKey }}
+            teamNames={resultTeamNames}
+            excludeUsage={pickerExcludeUsage}
             variant="editResult"
           />
           {assignmentMsg && (

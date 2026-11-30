@@ -18,6 +18,7 @@ import { normalizeQuizTypeLabel } from "@/lib/quiz-type";
 import {
   requireEventAccess,
   requireOwnerSession,
+  requireQuizResultReadAccess,
   requireScoreEditAccess,
   scoreSaverFields,
 } from "@/lib/admin-permissions";
@@ -56,6 +57,9 @@ export async function GET(req: NextRequest, { params }: { params: { slug: string
     return NextResponse.json({ error: "Kvíz nebol nájdený alebo nemá dáta tímov." }, { status: 404 });
 
   }
+
+  const readAccessOrRes = await requireQuizResultReadAccess(req, params.slug, data.result);
+  if (readAccessOrRes instanceof NextResponse) return readAccessOrRes;
 
   return NextResponse.json(data, {
 

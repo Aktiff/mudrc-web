@@ -142,7 +142,7 @@ export function moderatorApiAllowed(pathname: string, method: string): boolean {
   if (/^\/api\/admin\/quiz-library\/[^/]+\/offline\/?$/.test(pathname) && m === "GET") return true;
   if (/^\/api\/admin\/events\/[^/]+\/deck$/.test(pathname) && m === "GET") return true;
   if (/^\/api\/admin\/events\/[^/]+\/kviz$/.test(pathname) && m === "POST") return true;
-  if (/^\/api\/admin\/events\/[^/]+\/kviz\/[^/]+$/.test(pathname) && (m === "GET" || m === "PUT" || m === "PATCH")) {
+  if (/^\/api\/admin\/events\/[^/]+\/kviz\/[^/]+\/?$/.test(pathname) && (m === "GET" || m === "PUT" || m === "PATCH")) {
     return true;
   }
   return false;

@@ -627,9 +627,9 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
   }, [tab, params.slug, isNew]);
 
   useEffect(() => {
-    if (isNew || !form.venue || isModerator) return;
+    if (isNew || !form.venue || sessionLoading || isModerator) return;
     loadRegistrations();
-  }, [params.slug, form.venue, isNew, isModerator]);
+  }, [params.slug, form.venue, isNew, sessionLoading, isModerator]);
 
   const applyPollAdminData = (data: Record<string, unknown>) => {
     const configOptions = (data.configOptions as string[]) ?? [];
@@ -661,14 +661,14 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
   };
 
   useEffect(() => {
-    if (isNew || isModerator) return;
+    if (isNew || sessionLoading || isModerator) return;
     loadPollAdmin();
-  }, [params.slug, isNew, form.venue, isModerator]);
+  }, [params.slug, isNew, form.venue, sessionLoading, isModerator]);
 
   useEffect(() => {
-    if (isNew || isModerator || tab !== "anketa") return;
+    if (isNew || sessionLoading || isModerator || tab !== "anketa") return;
     loadPollAdmin();
-  }, [tab, params.slug, isNew, form.venue, isModerator]);
+  }, [tab, params.slug, isNew, form.venue, sessionLoading, isModerator]);
 
   const togglePollActive = async () => {
     const nextActive = !(pollAdmin?.config?.active ?? false);
@@ -1513,7 +1513,12 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         <button className={tabClass("vysledky")} onClick={() => setTab("vysledky")}>
           Výsledky (
           {isModerator
-            ? form.pastResults.filter((r) => r.savedBy?.toLowerCase() === session?.username.toLowerCase()).length
+            ? form.pastResults.filter(
+                (r) =>
+                  r.savedBy?.trim().toLowerCase() === session?.username.trim().toLowerCase() ||
+                  (isAssignedLibraryQuiz(r.libraryQuizId) &&
+                    Boolean(session?.grantedQuizIds?.includes(r.libraryQuizId!)))
+              ).length
             : form.pastResults.length}
           )
         </button>
@@ -2476,14 +2481,17 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
             {(() => {
               const visibleResults = isModerator
                 ? form.pastResults.filter(
-                    (r) => r.savedBy?.toLowerCase() === session?.username.toLowerCase()
+                    (r) =>
+                      r.savedBy?.trim().toLowerCase() === session?.username.trim().toLowerCase() ||
+                      (isAssignedLibraryQuiz(r.libraryQuizId) &&
+                        Boolean(session?.grantedQuizIds?.includes(r.libraryQuizId!)))
                   )
                 : form.pastResults;
               if (visibleResults.length === 0) {
                 return (
                   <p className="text-brand-muted text-sm py-4 text-center">
                     {isModerator
-                      ? "Zatiaľ nemáš uložené žiadne vlastné výsledkové tabuľky."
+                      ? "Zatiaľ nemáš uložené žiadne výsledkové tabuľky."
                       : "Zatiaľ žiadne výsledky."}
                   </p>
                 );
@@ -2496,7 +2504,10 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                 <div key={`${quizResultKey(r)}-${i}`} className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-colors ${hasDetail ? "border-brand-border hover:border-brand-orange hover:bg-brand-warm group" : "border-brand-border bg-brand-surface"}`}>
                   {hasDetail ? (
                     <>
-                      <Link href={`/admin/udalosti/${params.slug}/kviz/${quizKey}`} className="flex items-center gap-3 flex-1">
+                      <a
+                        href={`/admin/udalosti/${encodeURIComponent(params.slug)}/kviz/${quizKey}`}
+                        className="flex items-center gap-3 flex-1 min-w-0"
+                      >
                         <span className="font-semibold text-brand-text text-sm">{r.date}</span>
                         <span className="text-brand-muted text-sm">víťaz</span>
                         <span className="font-semibold text-brand-orange text-sm">{r.winnerTeam}</span>
@@ -2505,7 +2516,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                         </span>
                         <span className="ml-auto text-brand-muted text-sm">{r.points} bodov</span>
                         <ChevronLeft className="w-4 h-4 text-brand-muted-light group-hover:text-brand-orange rotate-180 transition-all" />
-                      </Link>
+                      </a>
                       {isOwner && (
                         <button
                           onClick={() => deleteQuiz(quizResultKey(r))}

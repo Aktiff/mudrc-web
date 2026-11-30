@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { readAppStorageBlob, writeAppStorageBlob } from "@/lib/blob-app-storage";
 import { findModeratorByUsername } from "@/lib/admin-auth";
+import { isAssignedLibraryQuiz } from "@/lib/quiz-result-library";
 import { shouldWriteBlob } from "@/lib/storage";
 
 export type ModeratorGrant = {
@@ -329,6 +330,28 @@ export async function moderatorCanAccessEvent(username: string, eventSlug: strin
 /** Moderator may view/play/assign a library quiz only if explicitly allowlisted. */
 export async function moderatorCanAccessQuiz(username: string, quizId: string): Promise<boolean> {
   return !!(await getQuizGrant(username, quizId));
+}
+
+/**
+ * Moderator may open a saved quiz result only on a granted venue AND when either:
+ * - they saved the result themselves (kept accessible even if the library quiz grant is later revoked), OR
+ * - the result is linked to a library quiz currently granted to them.
+ */
+export async function moderatorCanViewSavedResult(
+  username: string,
+  eventSlug: string,
+  result: { savedBy?: string | null; libraryQuizId?: string | null }
+): Promise<boolean> {
+  if (!(await moderatorCanAccessEvent(username, eventSlug))) return false;
+  const normalizedUser = username.trim().toLowerCase();
+  if (!normalizedUser) return false;
+  if (result.savedBy && result.savedBy.trim().toLowerCase() === normalizedUser) {
+    return true;
+  }
+  if (isAssignedLibraryQuiz(result.libraryQuizId)) {
+    return moderatorCanAccessQuiz(username, result.libraryQuizId!.trim());
+  }
+  return false;
 }
 
 /**
