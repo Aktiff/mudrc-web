@@ -135,8 +135,9 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
   const canEditScores =
     isOwner ||
     (!!isModerator &&
-      !!result?.savedBy &&
-      result.savedBy.toLowerCase() === session?.username.toLowerCase());
+      !!session?.username?.trim() &&
+      !!result?.savedBy?.trim() &&
+      result.savedBy.trim().toLowerCase() === session.username.trim().toLowerCase());
   const resultTeamNames = useMemo(
     () => (result ? result.teams.map((team) => team.teamName) : []),
     [result]
