@@ -444,6 +444,7 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
             value={assignmentLibraryQuizId}
             onChange={setAssignmentLibraryQuizId}
             teamNames={resultTeamNames}
+            eventSlug={params.slug}
             excludeUsage={pickerExcludeUsage}
             variant="editResult"
           />

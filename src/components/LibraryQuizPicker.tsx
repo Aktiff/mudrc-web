@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useAdminSession } from "@/hooks/useAdminSession";
 import { quizLibraryListRequestUrl, type LibraryQuizListItem } from "@/lib/quiz-library-client";
 import { questionCountLabel } from "@/lib/quiz-library";
 import { formatAveragePoints } from "@/lib/quiz-library-usage";
-import { CANVAS_LIBRARY_QUIZ_ID } from "@/lib/quiz-result-library";
+import { CANVAS_LIBRARY_QUIZ_ID, libraryQuizPresentationUrl } from "@/lib/quiz-result-library";
 import type { QuizUsageExclude } from "@/lib/quiz-library-usage";
 
 type QuizOption = LibraryQuizListItem;
@@ -24,6 +24,7 @@ type Props = {
   value: string;
   onChange: (id: string) => void;
   teamNames: string[];
+  eventSlug?: string;
   /** Pri úprave existujúceho večera — nepočítať tento záznam do „už hrali“. */
   excludeUsage?: QuizUsageExclude | null;
   /** Kratší text pri detaile výsledku */
@@ -35,6 +36,7 @@ export default function LibraryQuizPicker({
   value,
   onChange,
   teamNames,
+  eventSlug,
   excludeUsage = null,
   variant = "default",
   invalid = false,
@@ -99,6 +101,10 @@ export default function LibraryQuizPicker({
   const hasTeams = activeTeams.length > 0;
   const usable = options.filter((option) => !hasTeams || option.isSafe);
   const blocked = hasTeams ? options.filter((option) => !option.isSafe) : [];
+  const presentationUrl =
+    !loading && selected && hasTeams && selected.isSafe
+      ? libraryQuizPresentationUrl(selected.id, eventSlug)
+      : null;
 
   useEffect(() => {
     if (!open) return;
@@ -234,6 +240,20 @@ export default function LibraryQuizPicker({
               ? ` Priemer tímov, ktoré ho už hrali: ${formatAveragePoints(selected.averagePoints)}.`
               : ""}
           </span>
+        </div>
+      )}
+
+      {presentationUrl && (
+        <div>
+          <a
+            href={presentationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary text-sm py-2 px-4"
+          >
+            <ExternalLink className="w-4 h-4" />
+            Pustiť v novom okne
+          </a>
         </div>
       )}
 
