@@ -10,6 +10,17 @@ export function isAssignedLibraryQuiz(libraryQuizId?: string | null): boolean {
   return Boolean(libraryQuizId?.trim() && !isCanvasLibraryQuiz(libraryQuizId));
 }
 
+export function libraryQuizPresentationUrl(
+  libraryQuizId?: string | null,
+  eventSlug?: string | null
+): string | null {
+  if (!isAssignedLibraryQuiz(libraryQuizId)) return null;
+  const quizId = libraryQuizId!.trim();
+  const base = `/admin/hotove-kvizy/${encodeURIComponent(quizId)}/prehrat`;
+  const slug = eventSlug?.trim();
+  return slug ? `${base}?event=${encodeURIComponent(slug)}` : base;
+}
+
 export function normalizeResultLibraryQuizId(libraryQuizId?: string | null): string | undefined {
   const trimmed = libraryQuizId?.trim();
   if (!trimmed) return undefined;
