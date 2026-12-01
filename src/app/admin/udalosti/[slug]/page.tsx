@@ -34,6 +34,7 @@ import {
   CANVAS_LIBRARY_QUIZ_ID,
   isAssignedLibraryQuiz,
   isCanvasLibraryQuiz,
+  libraryQuizPresentationUrl,
   playedQuizLabel,
 } from "@/lib/quiz-result-library";
 import { useAdminSession } from "@/hooks/useAdminSession";
@@ -353,7 +354,8 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
 
   const submitQuiz = async () => {
     const validTeams = quizTeams.filter((t) => t.name.trim());
-    if (!libraryQuizId) {
+    const selectedLibraryQuizId = libraryQuizId.trim();
+    if (!selectedLibraryQuizId) {
       const text = "Nevybral si kvíz. Je to povinné pole.";
       setQuizMsg({ text, ok: false });
       setMsg({ text, ok: false });
@@ -368,21 +370,48 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       setMsg({ text: "Kvíz s týmto dátumom je už vytvorený.", ok: false });
       return;
     }
-    if (isAssignedLibraryQuiz(libraryQuizId)) {
-      const list = await fetchLibraryQuizList(validTeams.map((team) => team.name));
-      const picked = list.find((quiz) => quiz.id === libraryQuizId);
-      if (picked && !picked.isSafe) {
-        const text = `Tieto tímy už hrali „${picked.title}“: ${picked.conflictingTeams.join(", ")}. Vyber iný kvíz.`;
-        setQuizMsg({ text, ok: false });
-        setMsg({ text, ok: false });
-        return;
+
+    const pendingPresentationUrl = libraryQuizPresentationUrl(selectedLibraryQuizId, params.slug);
+    let presentationWindow: Window | null = null;
+    if (pendingPresentationUrl) {
+      // Open synchronously inside the click gesture so popup blockers allow the new tab.
+      presentationWindow = window.open("", "_blank");
+      if (presentationWindow) {
+        try {
+          presentationWindow.document.title = "Otváram prezentáciu…";
+          if (presentationWindow.document.body) {
+            presentationWindow.document.body.style.background = "#060606";
+            presentationWindow.document.body.style.color = "rgba(255,255,255,0.7)";
+            presentationWindow.document.body.style.fontFamily = "system-ui, sans-serif";
+            presentationWindow.document.body.style.display = "flex";
+            presentationWindow.document.body.style.alignItems = "center";
+            presentationWindow.document.body.style.justifyContent = "center";
+            presentationWindow.document.body.style.minHeight = "100vh";
+            presentationWindow.document.body.style.margin = "0";
+            presentationWindow.document.body.textContent = "Ukladám kvíz a otváram prezentáciu…";
+          }
+        } catch {
+          // Ignore restricted access to the placeholder tab.
+        }
       }
     }
+
+    let openedPresentation = false;
     setQuizSubmitting(true);
     setQuizResult(null);
     setQuizMsg(null);
     setMsg(null);
     try {
+      if (isAssignedLibraryQuiz(selectedLibraryQuizId)) {
+        const list = await fetchLibraryQuizList(validTeams.map((team) => team.name));
+        const picked = list.find((quiz) => quiz.id === selectedLibraryQuizId);
+        if (picked && !picked.isSafe) {
+          const text = `Tieto tímy už hrali „${picked.title}“: ${picked.conflictingTeams.join(", ")}. Vyber iný kvíz.`;
+          setQuizMsg({ text, ok: false });
+          setMsg({ text, ok: false });
+          return;
+        }
+      }
       const res = await fetch(`/api/admin/events/${params.slug}/kviz`, {
         method: "POST",
         cache: "no-store",
@@ -390,7 +419,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         body: JSON.stringify({
           date: quizDate,
           teams: validTeams,
-          libraryQuizId,
+          libraryQuizId: selectedLibraryQuizId,
           quizType: quizTypeOrDefault(resultQuizType),
         }),
       });
@@ -422,7 +451,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       setQuizResult(data);
       setQuizTeams(Array.from({ length: 10 }, emptyRow));
       setLibraryQuizId("");
-      const savedText = isCanvasLibraryQuiz(libraryQuizId)
+      const savedText = isCanvasLibraryQuiz(selectedLibraryQuizId)
         ? "Kvíz uložený do ligy (Canva, bez knižnice)."
         : "Kvíz uložený do ligy.";
       setMsg({
@@ -432,10 +461,34 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         ok: true,
       });
       setTab("vysledky");
+
+      const finalPresentationUrl = libraryQuizPresentationUrl(
+        savedQuiz.libraryQuizId ?? selectedLibraryQuizId,
+        params.slug
+      );
+      if (finalPresentationUrl) {
+        if (presentationWindow) {
+          if (!presentationWindow.closed) {
+            try {
+              presentationWindow.opener = null;
+            } catch {
+              // Ignore if browser restricts modifying opener.
+            }
+            presentationWindow.location.replace(finalPresentationUrl);
+            presentationWindow.focus();
+          }
+        } else {
+          window.open(finalPresentationUrl, "_blank", "noopener,noreferrer");
+        }
+        openedPresentation = true;
+      }
     } catch {
       setQuizMsg({ text: "Sieťová chyba. Skús znova.", ok: false });
       setMsg({ text: "Sieťová chyba. Skús znova.", ok: false });
     } finally {
+      if (!openedPresentation && presentationWindow && !presentationWindow.closed) {
+        presentationWindow.close();
+      }
       setQuizSubmitting(false);
     }
   };
