@@ -34,7 +34,6 @@ import {
   CANVAS_LIBRARY_QUIZ_ID,
   isAssignedLibraryQuiz,
   isCanvasLibraryQuiz,
-  libraryQuizPresentationUrl,
   playedQuizLabel,
 } from "@/lib/quiz-result-library";
 import { useAdminSession } from "@/hooks/useAdminSession";
@@ -371,32 +370,6 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       return;
     }
 
-    const pendingPresentationUrl = libraryQuizPresentationUrl(selectedLibraryQuizId, params.slug);
-    let presentationWindow: Window | null = null;
-    if (pendingPresentationUrl) {
-      // Open synchronously inside the click gesture so popup blockers allow the new tab.
-      presentationWindow = window.open("", "_blank");
-      if (presentationWindow) {
-        try {
-          presentationWindow.document.title = "Otváram prezentáciu…";
-          if (presentationWindow.document.body) {
-            presentationWindow.document.body.style.background = "#060606";
-            presentationWindow.document.body.style.color = "rgba(255,255,255,0.7)";
-            presentationWindow.document.body.style.fontFamily = "system-ui, sans-serif";
-            presentationWindow.document.body.style.display = "flex";
-            presentationWindow.document.body.style.alignItems = "center";
-            presentationWindow.document.body.style.justifyContent = "center";
-            presentationWindow.document.body.style.minHeight = "100vh";
-            presentationWindow.document.body.style.margin = "0";
-            presentationWindow.document.body.textContent = "Ukladám kvíz a otváram prezentáciu…";
-          }
-        } catch {
-          // Ignore restricted access to the placeholder tab.
-        }
-      }
-    }
-
-    let openedPresentation = false;
     setQuizSubmitting(true);
     setQuizResult(null);
     setQuizMsg(null);
@@ -461,34 +434,10 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         ok: true,
       });
       setTab("vysledky");
-
-      const finalPresentationUrl = libraryQuizPresentationUrl(
-        savedQuiz.libraryQuizId ?? selectedLibraryQuizId,
-        params.slug
-      );
-      if (finalPresentationUrl) {
-        if (presentationWindow) {
-          if (!presentationWindow.closed) {
-            try {
-              presentationWindow.opener = null;
-            } catch {
-              // Ignore if browser restricts modifying opener.
-            }
-            presentationWindow.location.replace(finalPresentationUrl);
-            presentationWindow.focus();
-          }
-        } else {
-          window.open(finalPresentationUrl, "_blank", "noopener,noreferrer");
-        }
-        openedPresentation = true;
-      }
     } catch {
       setQuizMsg({ text: "Sieťová chyba. Skús znova.", ok: false });
       setMsg({ text: "Sieťová chyba. Skús znova.", ok: false });
     } finally {
-      if (!openedPresentation && presentationWindow && !presentationWindow.closed) {
-        presentationWindow.close();
-      }
       setQuizSubmitting(false);
     }
   };
@@ -2017,6 +1966,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
             value={libraryQuizId}
             onChange={setLibraryQuizId}
             teamNames={quizTeams.map((team) => team.name)}
+            eventSlug={params.slug}
             invalid={!libraryQuizId && quizMsg?.ok === false}
           />
           {quizMsg && (
