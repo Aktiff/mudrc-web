@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import ImageUrlField from "@/components/admin/ImageUrlField";
 import { BankThemeSelect } from "@/components/BankThemeControls";
-import { DEFAULT_BANK_THEME, DEFAULT_BANK_THEMES } from "@/lib/bank-themes";
-import { fetchBankThemes } from "@/lib/bank-themes-client";
+import { DEFAULT_BANK_THEME, DEFAULT_BANK_THEMES, normalizeBankThemeName } from "@/lib/bank-themes";
+import { fetchBankThemes, readLastBankTheme, writeLastBankTheme } from "@/lib/bank-themes-client";
 import { addCustomBankQuestionAsync, type CustomBankQuestion } from "@/lib/quiz-custom-bank";
 import TagSuggestInput from "@/components/TagSuggestInput";
 import { parseTagsInput } from "@/lib/quiz-question-tags";
@@ -47,7 +47,7 @@ export default function CustomBankQuestionForm({ onAdded }: Props) {
   const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const resetForm = () => {
+  const resetForm = (nextTheme: string = DEFAULT_BANK_THEME) => {
     setBody("");
     setOptions(["", "", "", "", "", ""]);
     setOrderItems([...EMPTY_ORDER]);
@@ -58,12 +58,16 @@ export default function CustomBankQuestionForm({ onAdded }: Props) {
     setCorrectIndexes([0]);
     setNote("");
     setTagsText("");
-    setTheme(DEFAULT_BANK_THEME);
+    setTheme(nextTheme);
     setIsImageQuestion(false);
     setSuggestedImageUrl("");
   };
 
   useEffect(() => {
+    const storedTheme = readLastBankTheme();
+    if (storedTheme) {
+      setTheme(storedTheme);
+    }
     void fetchBankThemes().then(setThemes);
     const refresh = () => {
       void fetchBankThemes().then(setThemes);
@@ -174,7 +178,9 @@ export default function CustomBankQuestionForm({ onAdded }: Props) {
         });
       }
 
-      resetForm();
+      const savedTheme = normalizeBankThemeName(created.theme ?? theme) || DEFAULT_BANK_THEME;
+      writeLastBankTheme(savedTheme);
+      resetForm(savedTheme);
       setSuccess(
         created.tags?.length
           ? `Otázka je uložená v banke. Tagy: ${created.tags.join(", ")}.`
