@@ -4,14 +4,17 @@ declare(strict_types=1);
 /**
  * Wikidata / Wikipedia helpers: celebrity autocomplete + death poll.
  *
- * Ranking: name-match quality (exact / full-name first), not wiki fame.
- * Descriptions: prefer Slovak; light EN→SK gloss for common bios.
- * Illness: stronger P1050 + keyword filter (cancer / terminal).
+ * - Rank by name-match (exact/full first).
+ * - Labels: mul|sk|en (Wikidata mul migration — e.g. Bruce Willis).
+ * - Cancer filter: P1050 cancer IDs + Wikipedia intro extract keywords
+ *   (catches Ben Sasse). Does NOT exclude FTD/aphasia (Bruce Willis stays).
+ * - Death: always honor live P570; cache hits re-check death and drop dead.
+ * - Speed: parallel waves + short cache; no extra P1050 label fan-out.
  */
 
-const TIPY_WIKI_UA = "mudrc-tipy/0.3 (https://tipy.mudrc.sk; tipy@mudrc.sk)";
-const TIPY_SEARCH_CACHE_TTL = 7200;
-const TIPY_SEARCH_CACHE_VER = "ac3"; // bump when ranking/filter/desc change
+const TIPY_WIKI_UA = "mudrc-tipy/0.4 (https://tipy.mudrc.sk; tipy@mudrc.sk)";
+const TIPY_SEARCH_CACHE_TTL = 900; // 15 min — deaths / diagnoses change
+const TIPY_SEARCH_CACHE_VER = "ac5";
 
 function tipy_wiki_headers(): array {
   return [
@@ -27,8 +30,7 @@ function tipy_parse_wikidata_time(?string $time): ?string {
   if (!preg_match('/([+-]?\d+)-(\d{2})-(\d{2})/', $time, $m)) {
     return null;
   }
-  $year = ltrim($m[1], "+");
-  return sprintf("%s-%s-%s", $year, $m[2], $m[3]);
+  return sprintf("%s-%s-%s", ltrim($m[1], "+"), $m[2], $m[3]);
 }
 
 function tipy_age_from_birth(?string $iso): ?int {
@@ -36,22 +38,16 @@ function tipy_age_from_birth(?string $iso): ?int {
     return null;
   }
   try {
-    $birth = new DateTimeImmutable($iso);
-    $now = new DateTimeImmutable("now");
-    return (int) $birth->diff($now)->y;
+    return (int) (new DateTimeImmutable($iso))->diff(new DateTimeImmutable("now"))->y;
   } catch (Throwable $e) {
     return null;
   }
 }
 
 function tipy_str_lower(string $s): string {
-  if (function_exists("mb_strtolower")) {
-    return mb_strtolower($s, "UTF-8");
-  }
-  return strtolower($s);
+  return function_exists("mb_strtolower") ? mb_strtolower($s, "UTF-8") : strtolower($s);
 }
 
-/** Normalize for name matching: lower, strip diacritics-ish, collapse spaces/punct. */
 function tipy_norm_name(string $s): string {
   $s = tipy_str_lower(trim($s));
   if (function_exists("iconv")) {
@@ -65,9 +61,7 @@ function tipy_norm_name(string $s): string {
   return trim($s);
 }
 
-/**
- * Lower = better. Exact full name beat fame/wiki order.
- */
+/** Lower = better. Exact / full-name match beats wiki fame. */
 function tipy_name_match_score(string $q, string $name): float {
   $qn = tipy_norm_name($q);
   $nn = tipy_norm_name($name);
@@ -114,7 +108,6 @@ function tipy_name_match_score(string $q, string $name): float {
   if (strpos($nn, $qn) !== false) {
     return 5.0;
   }
-  // token overlap ratio
   $hits = 0;
   foreach ($qTokens as $qt) {
     foreach ($nTokens as $nt) {
@@ -130,64 +123,52 @@ function tipy_name_match_score(string $q, string $name): float {
   return 40.0;
 }
 
-/** Cancer / terminal / clearly life-shortening Wikidata condition IDs. */
-function tipy_blocked_condition_ids(): array {
+/** Cancer / neoplasm / terminal-cancer Wikidata IDs only (not FTD/aphasia). */
+function tipy_blocked_cancer_ids(): array {
   return [
     "Q12078" => true, // cancer
-    "Q189588" => true, // lung cancer
-    "Q128581" => true, // breast cancer
-    "Q181257" => true, // prostate cancer
-    "Q212961" => true, // colorectal cancer
-    "Q208414" => true, // pancreatic cancer
-    "Q172341" => true, // ovarian cancer
-    "Q207847" => true, // liver cancer
-    "Q938205" => true, // stomach cancer
-    "Q324334" => true, // esophageal cancer
-    "Q324695" => true, // bladder cancer
-    "Q180228" => true, // kidney cancer
-    "Q18123741" => true, // brain cancer
+    "Q189588" => true, // lung
+    "Q128581" => true, // breast
+    "Q181257" => true, // prostate
+    "Q212961" => true, // colorectal
+    "Q208414" => true, // pancreatic
+    "Q172341" => true, // ovarian
+    "Q207847" => true, // liver
+    "Q938205" => true, // stomach
+    "Q324334" => true, // esophageal
+    "Q324695" => true, // bladder
+    "Q180228" => true, // kidney
+    "Q18123741" => true, // brain
     "Q29496" => true, // leukemia
     "Q190805" => true, // lymphoma
-    "Q208569" => true, // non-Hodgkin lymphoma
-    "Q264118" => true, // Hodgkin lymphoma
-    "Q180614" => true, // multiple myeloma
+    "Q208569" => true, // NHL
+    "Q264118" => true, // Hodgkin
+    "Q180614" => true, // myeloma
     "Q188874" => true, // melanoma
     "Q1134484" => true, // terminal illness
-    "Q11085" => true, // Parkinson's disease
-    "Q11049" => true, // Alzheimer's disease
-    "Q82752" => true, // ALS / motor neuron disease
-    "Q12199" => true, // HIV/AIDS
-    "Q226649" => true, // cirrhosis
-    "Q181754" => true, // heart failure
-    "Q188805" => true, // chronic kidney disease
-    "Q199804" => true, // COPD
+    "Q9303627" => true, // neoplasm
   ];
 }
 
-function tipy_illness_keywords(): array {
+function tipy_cancer_keywords(): array {
   return [
-    "cancer", "carcinoma", "leukemia", "leukaemia", "lymphoma", "melanoma", "myeloma",
-    "tumor", "tumour", "metastat", "oncolog", "chemotherap", "terminal illness", "hospice",
     "pancreatic cancer", "lung cancer", "breast cancer", "prostate cancer",
-    "als", "amyotrophic", "motor neurone", "motor neuron",
-    "rakovina", "nador", "nádor", "leukemia", "leukémia", "lymfom", "lymfóm", "melanom", "melanóm",
-    "onkol", "chemoterapi", "termináln", "terminaln", "hospic",
-    "cirhóza", "cirhoza", "alzheim", "parkinson",
+    "stage-4 cancer", "stage 4 cancer", "stage four cancer", "terminal cancer",
+    "metastatic cancer", "diagnosed with cancer", "cancer diagnosis",
+    "carcinoma", "leukemia", "leukaemia", "lymphoma", "melanoma", "myeloma",
+    "chemotherapy", "oncolog",
+    "rakovina", "nádor", "nador", "leukémia", "leukemia", "lymfóm", "lymfom",
+    "melanóm", "melanom", "onkol", "chemoterapi", "termináln", "metastáz",
+    // bare "cancer" last — still match
+    "cancer",
   ];
 }
 
-function tipy_text_looks_ill(string $text): bool {
+function tipy_text_looks_cancer(string $text): bool {
   $t = tipy_str_lower($text);
-  // Avoid false positive on short "als" inside other words: word-ish check for tiny tokens
-  foreach (tipy_illness_keywords() as $kw) {
-    if ($kw === "") {
-      continue;
-    }
-    if (strlen($kw) <= 3) {
-      if (preg_match('/(^|[^a-z0-9])' . preg_quote($kw, '/') . '([^a-z0-9]|$)/', $t)) {
-        return true;
-      }
-    } elseif (strpos($t, $kw) !== false) {
+  // Avoid matching "cancer" inside unrelated tokens if needed; cancer is specific enough
+  foreach (tipy_cancer_keywords() as $kw) {
+    if ($kw !== "" && strpos($t, $kw) !== false) {
       return true;
     }
   }
@@ -223,41 +204,29 @@ function tipy_entity_p1050_ids(array $entity): array {
   return $ids;
 }
 
-/**
- * Stronger illness signal: blocked P1050 IDs, condition labels, bio keywords.
- *
- * @param array<string,string> $condLabels
- */
-function tipy_entity_looks_terminally_ill(array $entity, array $condLabels = [], string $desc = ""): bool {
-  $blocked = tipy_blocked_condition_ids();
+/** Cancer via P1050 cancer IDs or bio/wiki text — NOT FTD/aphasia. */
+function tipy_entity_has_cancer_signal(array $entity, string $extraText = ""): bool {
+  $blocked = tipy_blocked_cancer_ids();
   foreach (tipy_entity_p1050_ids($entity) as $id) {
     if (isset($blocked[$id])) {
       return true;
     }
-    if (isset($condLabels[$id]) && tipy_text_looks_ill($condLabels[$id])) {
-      return true;
-    }
   }
-  if ($desc !== "" && tipy_text_looks_ill($desc)) {
-    return true;
-  }
-  $en = (string) ($entity["descriptions"]["en"]["value"] ?? "");
-  $sk = (string) ($entity["descriptions"]["sk"]["value"] ?? "");
-  if (($en !== "" && tipy_text_looks_ill($en)) || ($sk !== "" && tipy_text_looks_ill($sk))) {
-    return true;
-  }
-  return false;
+  $blob = $extraText . " "
+    . (string) ($entity["descriptions"]["en"]["value"] ?? "") . " "
+    . (string) ($entity["descriptions"]["sk"]["value"] ?? "");
+  return tipy_text_looks_cancer($blob);
 }
 
 function tipy_entity_display_name(array $entity, string $fallback = ""): string {
   return (string) (
     $entity["labels"]["sk"]["value"]
     ?? $entity["labels"]["en"]["value"]
+    ?? $entity["labels"]["mul"]["value"]
     ?? $fallback
   );
 }
 
-/** Light EN→SK gloss for common Wikidata bio phrases. */
 function tipy_description_to_sk(?string $sk, ?string $en): ?string {
   $sk = $sk !== null ? trim($sk) : "";
   if ($sk !== "") {
@@ -280,7 +249,6 @@ function tipy_description_to_sk(?string $sk, ?string $en): ?string {
     "football player" => "futbalista",
     "tennis player" => "tenista",
     "comics artist" => "komiksový kresliar",
-    "comic artist" => "komiksový kresliar",
     "naturalist" => "prírodovedec",
     "playwright" => "dramatik",
     "filmmaker" => "filmový tvorca",
@@ -334,13 +302,10 @@ function tipy_description_to_sk(?string $sk, ?string $en): ?string {
   if ($out === "") {
     return null;
   }
-  // capitalize first letter
   if (function_exists("mb_strtoupper") && function_exists("mb_substr")) {
-    $out = mb_strtoupper(mb_substr($out, 0, 1, "UTF-8"), "UTF-8") . mb_substr($out, 1, null, "UTF-8");
-  } else {
-    $out = ucfirst($out);
+    return mb_strtoupper(mb_substr($out, 0, 1, "UTF-8"), "UTF-8") . mb_substr($out, 1, null, "UTF-8");
   }
-  return $out;
+  return ucfirst($out);
 }
 
 function tipy_search_cache_dir(): string {
@@ -349,8 +314,7 @@ function tipy_search_cache_dir(): string {
 }
 
 function tipy_search_cache_key(string $q): string {
-  $norm = tipy_str_lower(trim($q));
-  return TIPY_SEARCH_CACHE_VER . "-" . md5($norm);
+  return TIPY_SEARCH_CACHE_VER . "-" . md5(tipy_str_lower(trim($q)));
 }
 
 function tipy_search_cache_get(string $q): ?array {
@@ -384,6 +348,13 @@ function tipy_search_cache_set(string $q, array $results): void {
   }
 }
 
+function tipy_search_cache_delete(string $q): void {
+  $path = tipy_search_cache_dir() . "/" . tipy_search_cache_key($q) . ".json";
+  if (is_file($path)) {
+    @unlink($path);
+  }
+}
+
 function tipy_wikidata_get_entities(array $ids): array {
   $ids = array_values(array_unique(array_filter($ids)));
   if (!$ids) {
@@ -395,10 +366,10 @@ function tipy_wikidata_get_entities(array $ids): array {
       "action" => "wbgetentities",
       "ids" => implode("|", $chunk),
       "props" => "claims|labels|descriptions",
-      "languages" => "sk|en",
+      "languages" => "mul|sk|en",
       "format" => "json",
     ]);
-    $res = tipy_http_get_json($url, tipy_wiki_headers(), 10);
+    $res = tipy_http_get_json($url, tipy_wiki_headers(), 8);
     $entities = $res["data"]["entities"] ?? [];
     if (is_array($entities)) {
       foreach ($entities as $id => $ent) {
@@ -432,6 +403,21 @@ function tipy_titles_resolve_url(array $titles, string $lang): string {
   ]);
 }
 
+/** Intro extracts for cancer keyword scan. */
+function tipy_extracts_url(array $titles, string $lang): string {
+  $host = $lang === "sk" ? "sk.wikipedia.org" : "en.wikipedia.org";
+  return "https://{$host}/w/api.php?" . http_build_query([
+    "action" => "query",
+    "prop" => "extracts|pageprops",
+    "ppprop" => "wikibase_item",
+    "exintro" => "1",
+    "explaintext" => "1",
+    "redirects" => "1",
+    "titles" => implode("|", array_slice($titles, 0, 12)),
+    "format" => "json",
+  ]);
+}
+
 function tipy_cirrus_url(string $q, int $limit): string {
   return "https://www.wikidata.org/w/api.php?" . http_build_query([
     "action" => "query",
@@ -447,18 +433,46 @@ function tipy_parse_opensearch_titles(array $res): array {
   return is_array($titles) ? array_values(array_filter(array_map("strval", $titles))) : [];
 }
 
-function tipy_parse_resolved_ids(array $res): array {
+/** @return array{ids:list<string>, titleToId:array<string,string>} */
+function tipy_parse_resolved(array $res): array {
   $pages = $res["data"]["query"]["pages"] ?? [];
   $ids = [];
+  $titleToId = [];
   if (is_array($pages)) {
     foreach ($pages as $page) {
       $wid = $page["pageprops"]["wikibase_item"] ?? null;
+      $title = (string) ($page["title"] ?? "");
       if (is_string($wid) && $wid !== "") {
         $ids[] = $wid;
+        if ($title !== "") {
+          $titleToId[$title] = $wid;
+        }
       }
     }
   }
-  return $ids;
+  return ["ids" => $ids, "titleToId" => $titleToId];
+}
+
+/** @return array{cancerIds:array<string,true>, idExtract:array<string,string>} */
+function tipy_parse_extracts_cancer(array $res): array {
+  $pages = $res["data"]["query"]["pages"] ?? [];
+  $cancerIds = [];
+  $idExtract = [];
+  if (!is_array($pages)) {
+    return ["cancerIds" => [], "idExtract" => []];
+  }
+  foreach ($pages as $page) {
+    $wid = $page["pageprops"]["wikibase_item"] ?? null;
+    $extract = (string) ($page["extract"] ?? "");
+    if (!is_string($wid) || $wid === "") {
+      continue;
+    }
+    $idExtract[$wid] = $extract;
+    if ($extract !== "" && tipy_text_looks_cancer($extract)) {
+      $cancerIds[$wid] = true;
+    }
+  }
+  return ["cancerIds" => $cancerIds, "idExtract" => $idExtract];
 }
 
 function tipy_parse_cirrus_ids(array $res): array {
@@ -475,7 +489,13 @@ function tipy_parse_cirrus_ids(array $res): array {
   return $ids;
 }
 
-function tipy_entities_to_results(string $q, array $ids, array $entities, array $takenIds, array $condLabels = []): array {
+function tipy_entities_to_results(
+  string $q,
+  array $ids,
+  array $entities,
+  array $takenIds,
+  array $cancerByWiki = []
+): array {
   $wikiRank = array_flip($ids);
   $candidates = [];
   foreach ($ids as $id) {
@@ -486,35 +506,31 @@ function tipy_entities_to_results(string $q, array $ids, array $entities, array 
     if (!tipy_entity_is_human($ent) || tipy_entity_has_death($ent)) {
       continue;
     }
-    $nameSk = (string) ($ent["labels"]["sk"]["value"] ?? "");
-    $nameEn = (string) ($ent["labels"]["en"]["value"] ?? "");
-    $name = $nameSk !== "" ? $nameSk : ($nameEn !== "" ? $nameEn : $id);
+    $name = tipy_entity_display_name($ent, $id);
     if ($name === "" || $name === $id) {
       continue;
     }
     $descSk = (string) ($ent["descriptions"]["sk"]["value"] ?? "");
     $descEn = (string) ($ent["descriptions"]["en"]["value"] ?? "");
-    $desc = tipy_description_to_sk($descSk !== "" ? $descSk : null, $descEn !== "" ? $descEn : null);
-
-    // Stronger: always drop illness signals (never keep as fallback)
-    if (tipy_entity_looks_terminally_ill($ent, $condLabels, ($descSk . " " . $descEn))) {
+    $wikiText = (string) ($cancerByWiki["_extract"][$id] ?? "");
+    if (!empty($cancerByWiki[$id]) || tipy_entity_has_cancer_signal($ent, $wikiText . " " . $descEn . " " . $descSk)) {
       continue;
     }
-
     $birth = tipy_entity_birth_iso($ent);
     $age = tipy_age_from_birth($birth);
+    $nameEn = (string) ($ent["labels"]["en"]["value"] ?? $ent["labels"]["mul"]["value"] ?? "");
+    $nameSk = (string) ($ent["labels"]["sk"]["value"] ?? "");
     $match = min(
       tipy_name_match_score($q, $name),
       $nameEn !== "" ? tipy_name_match_score($q, $nameEn) : 99.0,
       $nameSk !== "" ? tipy_name_match_score($q, $nameSk) : 99.0
     );
-
     $candidates[] = [
       "wikidataId" => $id,
       "name" => $name,
       "age" => $age,
       "birthDate" => $birth,
-      "description" => $desc,
+      "description" => tipy_description_to_sk($descSk !== "" ? $descSk : null, $descEn !== "" ? $descEn : null),
       "occupied" => !empty($takenIds[$id]),
       "_match" => $match,
       "_hasAge" => $age !== null,
@@ -529,10 +545,7 @@ function tipy_entities_to_results(string $q, array $ids, array $entities, array 
     if ($a["_hasAge"] !== $b["_hasAge"]) {
       return $a["_hasAge"] ? -1 : 1;
     }
-    if ($a["_wiki"] !== $b["_wiki"]) {
-      return $a["_wiki"] <=> $b["_wiki"];
-    }
-    return strcmp($a["name"], $b["name"]);
+    return $a["_wiki"] <=> $b["_wiki"];
   });
 
   $out = [];
@@ -547,6 +560,69 @@ function tipy_entities_to_results(string $q, array $ids, array $entities, array 
 }
 
 /**
+ * Re-check P570 on cached rows; drop dead; refresh age/name; invalidate if changed.
+ */
+function tipy_refresh_cached_results(string $q, array $cached, array $takenIds): array {
+  $ids = [];
+  foreach ($cached as $row) {
+    if (!empty($row["wikidataId"])) {
+      $ids[] = (string) $row["wikidataId"];
+    }
+  }
+  $entities = tipy_wikidata_get_entities($ids);
+  $fresh = [];
+  $changed = false;
+  foreach ($cached as $row) {
+    $id = (string) ($row["wikidataId"] ?? "");
+    $ent = $entities[$id] ?? null;
+    if (!$ent || !empty($ent["missing"]) || tipy_entity_has_death($ent) || !tipy_entity_is_human($ent)) {
+      $changed = true;
+      continue;
+    }
+    $name = tipy_entity_display_name($ent, (string) ($row["name"] ?? $id));
+    $birth = tipy_entity_birth_iso($ent);
+    $age = tipy_age_from_birth($birth);
+    $descSk = (string) ($ent["descriptions"]["sk"]["value"] ?? "");
+    $descEn = (string) ($ent["descriptions"]["en"]["value"] ?? "");
+    if (tipy_entity_has_cancer_signal($ent, $descEn . " " . $descSk)) {
+      $changed = true;
+      continue;
+    }
+    $next = [
+      "wikidataId" => $id,
+      "name" => $name,
+      "age" => $age,
+      "birthDate" => $birth,
+      "description" => tipy_description_to_sk($descSk !== "" ? $descSk : null, $descEn !== "" ? $descEn : null),
+      "occupied" => !empty($takenIds[$id]),
+    ];
+    if (($row["name"] ?? null) !== $next["name"] || ($row["age"] ?? null) !== $next["age"]) {
+      $changed = true;
+    }
+    $fresh[] = $next;
+  }
+  if ($changed) {
+    if (!$fresh) {
+      tipy_search_cache_delete($q);
+    } else {
+      $toCache = [];
+      foreach ($fresh as $row) {
+        $c = $row;
+        $c["occupied"] = false;
+        $toCache[] = $c;
+      }
+      tipy_search_cache_set($q, $toCache);
+    }
+  } else {
+    foreach ($fresh as &$row) {
+      $row["occupied"] = !empty($takenIds[$row["wikidataId"] ?? ""]);
+    }
+    unset($row);
+  }
+  return $fresh;
+}
+
+/**
  * @return list<array{wikidataId:string,name:string,age:?int,birthDate:?string,description:?string,occupied:bool}>
  */
 function tipy_celebrity_autocomplete(string $q, array $takenIds = []): array {
@@ -557,11 +633,8 @@ function tipy_celebrity_autocomplete(string $q, array $takenIds = []): array {
 
   $cached = tipy_search_cache_get($q);
   if ($cached !== null) {
-    foreach ($cached as &$row) {
-      $row["occupied"] = !empty($takenIds[$row["wikidataId"] ?? ""]);
-    }
-    unset($row);
-    return $cached;
+    // Always re-validate P570 / cancer P1050 so Michael Caine etc. drop quickly
+    return tipy_refresh_cached_results($q, $cached, $takenIds);
   }
 
   $headers = tipy_wiki_headers();
@@ -575,56 +648,50 @@ function tipy_celebrity_autocomplete(string $q, array $takenIds = []): array {
     }
   };
 
-  // For multi-word queries (e.g. Ben Sasse), prefer exact wiki title hits: bump limits slightly
   $limit = preg_match('/\s/u', $q) ? 10 : 8;
 
+  // Wave 1: OpenSearch sk+en + cirrus in parallel
   $wave1 = tipy_http_get_json_multi([
     "sk" => tipy_opensearch_url($q, "sk", $limit),
     "en" => tipy_opensearch_url($q, "en", $limit),
-    "cirrus" => tipy_cirrus_url($q, 10),
-  ], $headers, 8);
+    "cirrus" => tipy_cirrus_url($q, 8),
+  ], $headers, 7);
 
   $skTitles = tipy_parse_opensearch_titles($wave1["sk"] ?? ["data" => []]);
   $enTitles = tipy_parse_opensearch_titles($wave1["en"] ?? ["data" => []]);
-  // Prefer EN titles first for English celebrity names (Ben Sasse), then SK
-  $resolveUrls = [];
-  if ($enTitles) {
-    $resolveUrls["en"] = tipy_titles_resolve_url($enTitles, "en");
-  }
-  if ($skTitles) {
-    $resolveUrls["sk"] = tipy_titles_resolve_url($skTitles, "sk");
-  }
-  if ($resolveUrls) {
-    $wave2 = tipy_http_get_json_multi($resolveUrls, $headers, 8);
-    // EN first for name-match ranking of English queries
-    if (!empty($wave2["en"])) {
-      $pushIds(tipy_parse_resolved_ids($wave2["en"]));
-    }
-    if (!empty($wave2["sk"])) {
-      $pushIds(tipy_parse_resolved_ids($wave2["sk"]));
-    }
-  }
   $pushIds(tipy_parse_cirrus_ids($wave1["cirrus"] ?? ["data" => []]));
 
-  $ids = array_slice(array_keys($orderedIds), 0, 20);
+  // Wave 2: resolve + EN Wikipedia extracts (cancer scan) in parallel
+  $wave2urls = [];
+  if ($enTitles) {
+    $wave2urls["enResolve"] = tipy_titles_resolve_url($enTitles, "en");
+    $wave2urls["enExtract"] = tipy_extracts_url($enTitles, "en");
+  }
+  if ($skTitles) {
+    $wave2urls["skResolve"] = tipy_titles_resolve_url($skTitles, "sk");
+  }
+  $cancerByWiki = [];
+  $extractById = [];
+  if ($wave2urls) {
+    $wave2 = tipy_http_get_json_multi($wave2urls, $headers, 7);
+    if (!empty($wave2["enResolve"])) {
+      $pushIds(tipy_parse_resolved($wave2["enResolve"])["ids"]);
+    }
+    if (!empty($wave2["skResolve"])) {
+      $pushIds(tipy_parse_resolved($wave2["skResolve"])["ids"]);
+    }
+    if (!empty($wave2["enExtract"])) {
+      $parsed = tipy_parse_extracts_cancer($wave2["enExtract"]);
+      $cancerByWiki = $parsed["cancerIds"];
+      $extractById = $parsed["idExtract"];
+    }
+  }
+  $cancerByWiki["_extract"] = $extractById;
+
+  $ids = array_slice(array_keys($orderedIds), 0, 18);
+  // Wave 3: one entity fetch (mul labels + P570)
   $entities = tipy_wikidata_get_entities($ids);
-
-  // Fetch P1050 condition labels for stronger illness filter (one extra call, only if needed)
-  $condIds = [];
-  foreach ($entities as $ent) {
-    foreach (tipy_entity_p1050_ids($ent) as $cid) {
-      $condIds[$cid] = true;
-    }
-  }
-  $condLabels = [];
-  if ($condIds) {
-    $condEntities = tipy_wikidata_get_entities(array_slice(array_keys($condIds), 0, 30));
-    foreach ($condEntities as $cid => $cent) {
-      $condLabels[$cid] = tipy_entity_display_name($cent, $cid);
-    }
-  }
-
-  $out = tipy_entities_to_results($q, $ids, $entities, $takenIds, $condLabels);
+  $out = tipy_entities_to_results($q, $ids, $entities, $takenIds, $cancerByWiki);
 
   $toCache = [];
   foreach ($out as $row) {
@@ -633,7 +700,6 @@ function tipy_celebrity_autocomplete(string $q, array $takenIds = []): array {
     $toCache[] = $copy;
   }
   tipy_search_cache_set($q, $toCache);
-
   return $out;
 }
 
@@ -671,6 +737,13 @@ function tipy_poll_wikidata_deaths(array $store): array {
         "name" => $nameById[$wid] ?? $wid,
         "deathDate" => $deathDate,
       ];
+    }
+    // Invalidate autocomplete caches when new deaths appear
+    if ($newly) {
+      $dir = tipy_search_cache_dir();
+      foreach (glob($dir . "/" . TIPY_SEARCH_CACHE_VER . "-*.json") ?: [] as $f) {
+        @unlink($f);
+      }
     }
     return ["checked" => count($ids), "newlyDead" => $newly];
   } catch (Throwable $e) {

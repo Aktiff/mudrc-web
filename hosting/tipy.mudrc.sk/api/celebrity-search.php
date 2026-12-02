@@ -23,7 +23,7 @@ try {
     "q" => $q,
     "results" => $results,
     "ms" => $ms,
-    "note" => "Radené podľa zhody mena; popisy SK; filter rakoviny/terminálnych chorôb (P1050 + text).",
+    "note" => "Name-match rank; SK popisy; rakovina cez P1050+Wikipedia extract; P570 live; FTD/afázia OK.",
   ]);
 } catch (Throwable $e) {
   tipy_json(["error" => "Vyhľadávanie zlyhalo: " . $e->getMessage(), "results" => []], 502);
