@@ -1,0 +1,110 @@
+[
+  {
+    "id": "demo-01",
+    "name": "Demo Celebrita Alpha",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder — Ľuboš doplní reálny zoznam + Wikidata ID",
+    "alive": true
+  },
+  {
+    "id": "demo-02",
+    "name": "Demo Celebrita Beta",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-03",
+    "name": "Demo Celebrita Gama",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-04",
+    "name": "Demo Celebrita Delta",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-05",
+    "name": "Demo Celebrita Epsilon",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-06",
+    "name": "Demo Celebrita Zeta",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-07",
+    "name": "Demo Celebrita Eta",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-08",
+    "name": "Demo Celebrita Theta",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-09",
+    "name": "Demo Celebrita Iota",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-10",
+    "name": "Demo Celebrita Kappa",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-11",
+    "name": "Demo Celebrita Lambda",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  },
+  {
+    "id": "demo-12",
+    "name": "Demo Celebrita Mí",
+    "wikipediaTitle": null,
+    "wikidataId": null,
+    "imageUrl": null,
+    "note": "Placeholder",
+    "alive": true
+  }
+]

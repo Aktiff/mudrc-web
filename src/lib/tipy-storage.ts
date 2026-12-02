@@ -1,0 +1,314 @@
+import fs from "fs";
+import path from "path";
+import { randomUUID } from "crypto";
+import { readAppStorageWithFallback, writeAppStorageWithFallback } from "@/lib/app-storage-fallback";
+import { readLatestAppStorageBlob } from "@/lib/blob-app-storage";
+import { hasBlobStorage } from "@/lib/storage";
+import {
+  applyDeathToCelebrity,
+  emptyTipyStore,
+  normalizeCelebrityIds,
+  settleContestIfNeeded,
+  validatePickSet,
+  type TipyCelebrity,
+  type TipyEntry,
+  type TipyStore,
+  type TipyUser,
+} from "@/lib/tipy-domain";
+
+const localPath = path.join(process.cwd(), "src/data/tipy-store.local.json");
+const seedPath = path.join(process.cwd(), "src/data/tipy-store.json");
+const celebritiesSeedPath = path.join(process.cwd(), "src/data/tipy-celebrities.json");
+const BLOB_NAME = "tipy-store";
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function readCelebritiesSeed(): TipyCelebrity[] {
+  try {
+    if (!fs.existsSync(celebritiesSeedPath)) return [];
+    const raw = JSON.parse(fs.readFileSync(celebritiesSeedPath, "utf-8")) as TipyCelebrity[];
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function readLocalStore(): TipyStore {
+  try {
+    const file = fs.existsSync(localPath) ? localPath : seedPath;
+    if (!fs.existsSync(file)) {
+      return { ...emptyTipyStore(), celebrities: readCelebritiesSeed() };
+    }
+    const raw = JSON.parse(fs.readFileSync(file, "utf-8")) as TipyStore;
+    return normalizeStore(raw);
+  } catch {
+    return { ...emptyTipyStore(), celebrities: readCelebritiesSeed() };
+  }
+}
+
+function writeLocalStore(store: TipyStore): void {
+  fs.mkdirSync(path.dirname(localPath), { recursive: true });
+  fs.writeFileSync(localPath, JSON.stringify(store, null, 2), "utf-8");
+}
+
+function normalizeStore(data: TipyStore | null | undefined): TipyStore {
+  const seedCelebs = readCelebritiesSeed();
+  const celebrities =
+    Array.isArray(data?.celebrities) && data!.celebrities.length > 0
+      ? data!.celebrities
+      : seedCelebs;
+  const users = Array.isArray(data?.users) ? data!.users : [];
+  const entries = Array.isArray(data?.entries) ? data!.entries : [];
+  const contest = data?.contest ?? { status: "open" as const, winnerUserIds: [] };
+  return settleContestIfNeeded({
+    celebrities,
+    users,
+    entries,
+    contest: {
+      status: contest.status === "settled" ? "settled" : "open",
+      winnerCelebrityId: contest.winnerCelebrityId ?? null,
+      winnerUserIds: Array.isArray(contest.winnerUserIds) ? contest.winnerUserIds : [],
+      settledAt: contest.settledAt ?? null,
+      announcementSentAt: contest.announcementSentAt ?? null,
+      lastPollAt: contest.lastPollAt ?? null,
+    },
+  });
+}
+
+async function loadStore(): Promise<TipyStore> {
+  if (hasBlobStorage()) {
+    try {
+      const latest = await readLatestAppStorageBlob<TipyStore>(BLOB_NAME);
+      if (latest) return normalizeStore(latest);
+    } catch (error) {
+      console.error("tipy-store latest read failed:", error);
+    }
+  }
+
+  const data = await readAppStorageWithFallback({
+    label: "tipy-store",
+    blobName: BLOB_NAME,
+    readLocal: readLocalStore,
+    empty: { ...emptyTipyStore(), celebrities: readCelebritiesSeed() },
+  });
+  return normalizeStore(data);
+}
+
+async function persistStore(store: TipyStore): Promise<void> {
+  await writeAppStorageWithFallback({
+    label: "tipy-store",
+    blobName: BLOB_NAME,
+    payload: store,
+    writeLocal: () => writeLocalStore(store),
+  });
+}
+
+async function updateStore(mutator: (store: TipyStore) => TipyStore): Promise<TipyStore> {
+  let last = emptyTipyStore();
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const current = await loadStore();
+    let next: TipyStore;
+    try {
+      next = mutator(current);
+    } catch (error) {
+      // User/validation errors must not be retried as storage races.
+      throw error;
+    }
+    try {
+      await persistStore(next);
+      last = next;
+      if (hasBlobStorage()) {
+        await sleep(100 * (attempt + 1));
+        return await loadStore();
+      }
+      return next;
+    } catch (error) {
+      if (attempt === 5) throw error;
+      await sleep(150 * (attempt + 1));
+    }
+  }
+  return last;
+}
+
+export async function getTipyStore(): Promise<TipyStore> {
+  return loadStore();
+}
+
+export async function upsertTipyUser(input: {
+  googleId: string;
+  email: string;
+  name: string;
+  picture?: string | null;
+}): Promise<TipyUser> {
+  let saved: TipyUser | null = null;
+  await updateStore((store) => {
+    const existing = store.users.find(
+      (u) => u.googleId === input.googleId || u.email.toLowerCase() === input.email.toLowerCase()
+    );
+    if (existing) {
+      saved = {
+        ...existing,
+        email: input.email.toLowerCase(),
+        name: input.name || existing.name,
+        picture: input.picture ?? existing.picture,
+      };
+      return {
+        ...store,
+        users: store.users.map((u) => (u.id === existing.id ? saved! : u)),
+      };
+    }
+    saved = {
+      id: randomUUID(),
+      googleId: input.googleId,
+      email: input.email.toLowerCase(),
+      name: input.name || input.email,
+      picture: input.picture ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    return { ...store, users: [...store.users, saved] };
+  });
+  if (!saved) throw new Error("tipy user upsert failed");
+  return saved;
+}
+
+class TipyUserError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TipyUserError";
+  }
+}
+
+export async function saveTipyPicks(userId: string, celebrityIds: string[]): Promise<TipyEntry> {
+  const current = await loadStore();
+  if (current.contest.status === "settled") {
+    throw new TipyUserError("Súťaž je už uzavretá.");
+  }
+  const existing = current.entries.find((e) => e.userId === userId);
+  if (existing?.locked) {
+    throw new TipyUserError("Tipy sú zamknuté — už ich nemôžeš meniť.");
+  }
+  const validated = validatePickSet(celebrityIds, current.celebrities);
+  if (!validated.ok) throw new TipyUserError(validated.error);
+
+  let saved: TipyEntry | null = null;
+  try {
+    await updateStore((store) => {
+      if (store.contest.status === "settled") {
+        throw new TipyUserError("Súťaž je už uzavretá.");
+      }
+      const row = store.entries.find((e) => e.userId === userId);
+      if (row?.locked) {
+        throw new TipyUserError("Tipy sú zamknuté — už ich nemôžeš meniť.");
+      }
+      const again = validatePickSet(celebrityIds, store.celebrities);
+      if (!again.ok) throw new TipyUserError(again.error);
+
+      const entry: TipyEntry = {
+        userId,
+        celebrityIds: again.ids,
+        locked: false,
+        lockedAt: null,
+        updatedAt: new Date().toISOString(),
+      };
+      saved = entry;
+      const entries = row
+        ? store.entries.map((e) => (e.userId === userId ? entry : e))
+        : [...store.entries, entry];
+      return { ...store, entries };
+    });
+  } catch (error) {
+    if (error instanceof TipyUserError) throw error;
+    throw error;
+  }
+  if (!saved) throw new Error("save picks failed");
+  return saved;
+}
+
+export async function lockTipyPicks(userId: string): Promise<TipyEntry> {
+  const current = await loadStore();
+  if (current.contest.status === "settled") {
+    throw new TipyUserError("Súťaž je už uzavretá.");
+  }
+  const existing = current.entries.find((e) => e.userId === userId);
+  if (!existing) throw new TipyUserError("Najprv ulož 3 tipy.");
+  if (existing.locked) return existing;
+  const validated = validatePickSet(existing.celebrityIds, current.celebrities);
+  if (!validated.ok) throw new TipyUserError(validated.error);
+
+  let saved: TipyEntry | null = null;
+  await updateStore((store) => {
+    if (store.contest.status === "settled") {
+      throw new TipyUserError("Súťaž je už uzavretá.");
+    }
+    const row = store.entries.find((e) => e.userId === userId);
+    if (!row) throw new TipyUserError("Najprv ulož 3 tipy.");
+    if (row.locked) {
+      saved = row;
+      return store;
+    }
+    const again = validatePickSet(row.celebrityIds, store.celebrities);
+    if (!again.ok) throw new TipyUserError(again.error);
+    const entry: TipyEntry = {
+      ...row,
+      celebrityIds: again.ids,
+      locked: true,
+      lockedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    saved = entry;
+    return {
+      ...store,
+      entries: store.entries.map((e) => (e.userId === userId ? entry : e)),
+    };
+  });
+  if (!saved) throw new Error("lock failed");
+  return saved;
+}
+
+export async function markTipyDeath(input: {
+  celebrityId: string;
+  deathDate: string;
+}): Promise<TipyStore> {
+  return updateStore((store) => applyDeathToCelebrity(store, input.celebrityId, input.deathDate));
+}
+
+export async function mergeCelebrityDeaths(
+  deaths: Array<{ celebrityId: string; deathDate: string }>
+): Promise<TipyStore> {
+  return updateStore((store) => {
+    let next = store;
+    for (const d of deaths) {
+      next = applyDeathToCelebrity(next, d.celebrityId, d.deathDate);
+    }
+    return {
+      ...next,
+      contest: { ...next.contest, lastPollAt: new Date().toISOString() },
+    };
+  });
+}
+
+export async function markAnnouncementSent(at = new Date().toISOString()): Promise<TipyStore> {
+  return updateStore((store) => ({
+    ...store,
+    contest: { ...store.contest, announcementSentAt: at },
+  }));
+}
+
+export async function touchPollTimestamp(): Promise<void> {
+  await updateStore((store) => ({
+    ...store,
+    contest: { ...store.contest, lastPollAt: new Date().toISOString() },
+  }));
+}
+
+export function publicEntryView(entry: TipyEntry, revealUnlocked: boolean) {
+  return {
+    userId: entry.userId,
+    locked: entry.locked,
+    lockedAt: entry.lockedAt ?? null,
+    celebrityIds: entry.locked || revealUnlocked ? normalizeCelebrityIds(entry.celebrityIds) : [],
+    pickCount: normalizeCelebrityIds(entry.celebrityIds).length,
+  };
+}

@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/tipy/cron/wikipedia",
+      "schedule": "0 */6 * * *"
+    }
+  ]
+}
