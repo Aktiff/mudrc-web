@@ -20,8 +20,14 @@ if ($method !== "POST") {
 
 $body = tipy_read_json_body();
 $text = trim((string) ($body["text"] ?? ""));
-$scope = (($body["scope"] ?? "") === "contest") ? "contest" : "overall";
-$contestId = $scope === "contest" ? (string) ($body["contestId"] ?? "contest-1") : null;
+// overall = tipovačka improvements; new_contest = ideas for future contests
+$rawScope = (string) ($body["scope"] ?? "overall");
+if ($rawScope === "new_contest" || $rawScope === "contest") {
+  $scope = "new_contest";
+} else {
+  $scope = "overall";
+}
+$contestId = null;
 
 if ($text === "") {
   tipy_json(["error" => "Napíš návrh."], 400);

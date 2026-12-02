@@ -88,10 +88,10 @@ function tipy_normalize_store(?array $data): array {
       "id" => (string) ($s["id"] ?? bin2hex(random_bytes(8))),
       "userId" => (string) ($s["userId"] ?? ""),
       "authorName" => (string) ($s["authorName"] ?? "Tipér"),
-      "scope" => (($s["scope"] ?? "") === "contest") ? "contest" : "overall",
-      "contestId" => ($s["scope"] ?? "") === "contest"
-        ? (string) ($s["contestId"] ?? "contest-1")
-        : null,
+      "scope" => in_array(($s["scope"] ?? ""), ["new_contest", "contest"], true)
+        ? "new_contest"
+        : "overall",
+      "contestId" => null,
       "text" => (string) $s["text"],
       "createdAt" => (string) ($s["createdAt"] ?? gmdate("c")),
     ];

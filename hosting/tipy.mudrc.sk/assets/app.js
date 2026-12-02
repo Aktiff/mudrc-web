@@ -320,8 +320,8 @@ function updateActions() {
 
 function renderSuggestions() {
   const rows = state?.suggestions || [];
-  const overall = rows.filter((s) => s.scope !== "contest");
-  const contest = rows.filter((s) => s.scope === "contest");
+  const contest = rows.filter((s) => s.scope === "new_contest" || s.scope === "contest");
+  const overall = rows.filter((s) => s.scope !== "new_contest" && s.scope !== "contest");
   const paint = (el, list) => {
     if (!el) return;
     if (!list.length) {
@@ -692,7 +692,6 @@ async function submitSuggestion(scope, textEl, btn) {
       method: "POST",
       body: JSON.stringify({
         scope,
-        contestId: scope === "contest" ? "contest-1" : null,
         text,
       }),
     });
@@ -763,7 +762,7 @@ onReady(() => {
   });
   els.sugContestForm?.addEventListener("submit", (e) => {
     e.preventDefault();
-    submitSuggestion("contest", els.sugContestText, $("sug-contest-btn"));
+    submitSuggestion("new_contest", els.sugContestText, $("sug-contest-btn"));
   });
   els.adminOddsForm?.addEventListener("submit", saveOdds);
   els.adminUsers?.addEventListener("click", (e) => {
