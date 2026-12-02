@@ -465,7 +465,7 @@ input {
   border: 1px solid var(--border);
   border-radius: .75rem;
   background: var(--card);
-  max-height: 16rem;
+  max-height: min(70vh, 32rem);
   overflow: auto;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .08);
   z-index: 5;

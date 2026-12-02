@@ -14,7 +14,8 @@ declare(strict_types=1);
 
 const TIPY_WIKI_UA = "mudrc-tipy/0.4 (https://tipy.mudrc.sk; tipy@mudrc.sk)";
 const TIPY_SEARCH_CACHE_TTL = 900; // 15 min — deaths / diagnoses change
-const TIPY_SEARCH_CACHE_VER = "ac5";
+const TIPY_SEARCH_CACHE_VER = "ac6";
+const TIPY_AC_RESULT_LIMIT = 14;
 
 function tipy_wiki_headers(): array {
   return [
@@ -61,7 +62,10 @@ function tipy_norm_name(string $s): string {
   return trim($s);
 }
 
-/** Lower = better. Exact / full-name match beats wiki fame. */
+/**
+ * Lower = better. Prefer exact full name, then exact surname token,
+ * then other token matches; fame (wiki order) is a separate tie-break.
+ */
 function tipy_name_match_score(string $q, string $name): float {
   $qn = tipy_norm_name($q);
   $nn = tipy_norm_name($name);
@@ -71,12 +75,14 @@ function tipy_name_match_score(string $q, string $name): float {
   if ($nn === $qn) {
     return 0.0;
   }
-  if (strpos($nn, $qn) === 0) {
-    return 1.0;
-  }
   $qTokens = preg_split('/\s+/', $qn, -1, PREG_SPLIT_NO_EMPTY) ?: [];
   $nTokens = preg_split('/\s+/', $nn, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-  if ($qTokens && count($qTokens) <= count($nTokens)) {
+  if (!$qTokens || !$nTokens) {
+    return 50.0;
+  }
+
+  // Multi-word query: ordered token prefixes (e.g. "bruce willis")
+  if (count($qTokens) > 1 && count($qTokens) <= count($nTokens)) {
     $ordered = true;
     for ($i = 0; $i < count($qTokens); $i++) {
       if (strpos($nTokens[$i], $qTokens[$i]) !== 0) {
@@ -85,40 +91,41 @@ function tipy_name_match_score(string $q, string $name): float {
       }
     }
     if ($ordered) {
-      return count($qTokens) === count($nTokens) ? 0.5 : 2.0;
+      return count($qTokens) === count($nTokens) ? 0.5 : 1.0;
     }
-    $allPrefix = true;
-    foreach ($qTokens as $qt) {
-      $hit = false;
-      foreach ($nTokens as $nt) {
-        if (strpos($nt, $qt) === 0) {
-          $hit = true;
-          break;
-        }
-      }
-      if (!$hit) {
-        $allPrefix = false;
-        break;
-      }
+  }
+
+  // Single-token (or last query token): exact surname (last name token) wins
+  $qKey = $qTokens[count($qTokens) - 1];
+  $last = $nTokens[count($nTokens) - 1];
+  // Strip trailing feminine -ová for SK surnames when comparing
+  $lastBare = preg_replace('/ova$/u', "", $last) ?? $last;
+  if ($last === $qKey || $lastBare === $qKey) {
+    return 1.5; // e.g. "willis" → Bruce Willis, "hoffman" → Dustin Hoffman
+  }
+  // Exact match on any given-name / middle token (Willis McGahee)
+  foreach ($nTokens as $i => $nt) {
+    if ($i === count($nTokens) - 1) {
+      continue;
     }
-    if ($allPrefix) {
+    if ($nt === $qKey) {
       return 3.0;
     }
   }
-  if (strpos($nn, $qn) !== false) {
-    return 5.0;
+  if (strpos($nn, $qn) === 0) {
+    return 3.5;
   }
-  $hits = 0;
-  foreach ($qTokens as $qt) {
-    foreach ($nTokens as $nt) {
-      if (strpos($nt, $qt) === 0 || strpos($qt, $nt) === 0) {
-        $hits++;
-        break;
-      }
+  // Prefix on surname
+  if (strpos($last, $qKey) === 0 || strpos($lastBare, $qKey) === 0) {
+    return 4.0;
+  }
+  foreach ($nTokens as $nt) {
+    if (strpos($nt, $qKey) === 0) {
+      return 5.0;
     }
   }
-  if ($qTokens && $hits > 0) {
-    return 8.0 + (1.0 - ($hits / count($qTokens))) * 10.0;
+  if (strpos($nn, $qn) !== false) {
+    return 6.0;
   }
   return 40.0;
 }
@@ -539,20 +546,34 @@ function tipy_entities_to_results(
   }
 
   usort($candidates, static function ($a, $b) {
+    // 1) name-match, 2) fame (wiki/opensearch order), 3) known age
     if ($a["_match"] !== $b["_match"]) {
       return $a["_match"] < $b["_match"] ? -1 : 1;
+    }
+    if ($a["_wiki"] !== $b["_wiki"]) {
+      return $a["_wiki"] <=> $b["_wiki"];
     }
     if ($a["_hasAge"] !== $b["_hasAge"]) {
       return $a["_hasAge"] ? -1 : 1;
     }
-    return $a["_wiki"] <=> $b["_wiki"];
+    return strcmp($a["name"], $b["name"]);
   });
 
+  // Drop weak mismatches when we already have solid name hits
+  $strong = 0;
+  foreach ($candidates as $c) {
+    if ($c["_match"] <= 5.0) {
+      $strong++;
+    }
+  }
   $out = [];
   foreach ($candidates as $c) {
+    if ($strong >= 4 && $c["_match"] >= 20.0) {
+      continue;
+    }
     unset($c["_match"], $c["_hasAge"], $c["_wiki"]);
     $out[] = $c;
-    if (count($out) >= 8) {
+    if (count($out) >= TIPY_AC_RESULT_LIMIT) {
       break;
     }
   }
@@ -648,20 +669,19 @@ function tipy_celebrity_autocomplete(string $q, array $takenIds = []): array {
     }
   };
 
-  $limit = preg_match('/\s/u', $q) ? 10 : 8;
+  $limit = 12;
 
   // Wave 1: OpenSearch sk+en + cirrus in parallel
   $wave1 = tipy_http_get_json_multi([
     "sk" => tipy_opensearch_url($q, "sk", $limit),
     "en" => tipy_opensearch_url($q, "en", $limit),
-    "cirrus" => tipy_cirrus_url($q, 8),
+    "cirrus" => tipy_cirrus_url($q, 10),
   ], $headers, 7);
 
   $skTitles = tipy_parse_opensearch_titles($wave1["sk"] ?? ["data" => []]);
   $enTitles = tipy_parse_opensearch_titles($wave1["en"] ?? ["data" => []]);
-  $pushIds(tipy_parse_cirrus_ids($wave1["cirrus"] ?? ["data" => []]));
 
-  // Wave 2: resolve + EN Wikipedia extracts (cancer scan) in parallel
+  // Wave 2: resolve + EN extracts. Wikipedia order first = fame proxy (Bruce Willis, Dustin Hoffman).
   $wave2urls = [];
   if ($enTitles) {
     $wave2urls["enResolve"] = tipy_titles_resolve_url($enTitles, "en");
@@ -672,10 +692,21 @@ function tipy_celebrity_autocomplete(string $q, array $takenIds = []): array {
   }
   $cancerByWiki = [];
   $extractById = [];
+  $fameRank = []; // wikidataId => opensearch position (lower = more famous)
   if ($wave2urls) {
     $wave2 = tipy_http_get_json_multi($wave2urls, $headers, 7);
     if (!empty($wave2["enResolve"])) {
-      $pushIds(tipy_parse_resolved($wave2["enResolve"])["ids"]);
+      $enParsed = tipy_parse_resolved($wave2["enResolve"]);
+      // Preserve EN OpenSearch title order for fame
+      $pos = 0;
+      foreach ($enTitles as $title) {
+        $wid = $enParsed["titleToId"][$title] ?? null;
+        if ($wid && !isset($fameRank[$wid])) {
+          $fameRank[$wid] = $pos;
+        }
+        $pos++;
+      }
+      $pushIds($enParsed["ids"]);
     }
     if (!empty($wave2["skResolve"])) {
       $pushIds(tipy_parse_resolved($wave2["skResolve"])["ids"]);
@@ -686,9 +717,27 @@ function tipy_celebrity_autocomplete(string $q, array $takenIds = []): array {
       $extractById = $parsed["idExtract"];
     }
   }
+  // Cirrus last (fill-in only — must not steal fame order from Wikipedia)
+  $pushIds(tipy_parse_cirrus_ids($wave1["cirrus"] ?? ["data" => []]));
   $cancerByWiki["_extract"] = $extractById;
 
-  $ids = array_slice(array_keys($orderedIds), 0, 18);
+  $ids = array_slice(array_keys($orderedIds), 0, 24);
+  // Overlay fame ranks onto insertion order for sorting
+  if ($fameRank) {
+    $reordered = [];
+    asort($fameRank, SORT_NUMERIC);
+    foreach (array_keys($fameRank) as $wid) {
+      if (isset($orderedIds[$wid])) {
+        $reordered[$wid] = true;
+      }
+    }
+    foreach ($ids as $wid) {
+      if (!isset($reordered[$wid])) {
+        $reordered[$wid] = true;
+      }
+    }
+    $ids = array_slice(array_keys($reordered), 0, 24);
+  }
   // Wave 3: one entity fetch (mul labels + P570)
   $entities = tipy_wikidata_get_entities($ids);
   $out = tipy_entities_to_results($q, $ids, $entities, $takenIds, $cancerByWiki);
