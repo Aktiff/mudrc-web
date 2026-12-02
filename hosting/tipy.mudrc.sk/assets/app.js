@@ -192,7 +192,7 @@ function renderList(i) {
   const chosen = new Set(picks.filter(Boolean).map((p) => p.wikidataId));
   slot.list.innerHTML = "";
   if (!slot.results.length) {
-    slot.list.innerHTML = `<li class="ac-empty muted">Nič nenájdené (alebo vyfiltrované).</li>`;
+    slot.list.innerHTML = `<li class="ac-empty muted">Nič nenájdené (alebo vyfiltrované ako choré / nežijúce).</li>`;
     openList(i);
     return;
   }
@@ -201,7 +201,7 @@ function renderList(i) {
     const occ = r.occupied || taken.has(r.wikidataId);
     const mine = chosen.has(r.wikidataId) && picks[i]?.wikidataId !== r.wikidataId;
     li.className = "ac-item" + (occ || mine ? " disabled" : "");
-    const age = r.age != null ? `${r.age} r.` : "vek ?";
+    const age = r.age != null ? `${r.age} rokov` : "vek neznámy";
     const badge = occ
       ? `<span class="badge-occ">už obsadené</span>`
       : mine
@@ -358,7 +358,7 @@ function render() {
         .join(", ") || "—";
     const celeb = state.contest.winnerName || state.contest.winnerWikidataId || "?";
     setHidden(els.settled, false);
-    setText(els.settledText, `Gin putuje k: ${winners}. Prvá zo zamknutých tipov: ${celeb}.`);
+    setText(els.settledText, `Fľaša ginu putuje k: ${winners}. Prvá zo zamknutých tipov: ${celeb}.`);
   } else {
     setHidden(els.settled, true);
   }

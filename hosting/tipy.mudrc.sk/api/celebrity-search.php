@@ -23,7 +23,7 @@ try {
     "q" => $q,
     "results" => $results,
     "ms" => $ms,
-    "note" => "Parallel Wikipedia OpenSearch + Wikidata; file cache 2h; soft P1050.",
+    "note" => "Radené podľa zhody mena; popisy SK; filter rakoviny/terminálnych chorôb (P1050 + text).",
   ]);
 } catch (Throwable $e) {
   tipy_json(["error" => "Vyhľadávanie zlyhalo: " . $e->getMessage(), "results" => []], 502);
