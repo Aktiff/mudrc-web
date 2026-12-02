@@ -1,43 +1,61 @@
 const PICK_COUNT = 3;
 
+function $(id) {
+  return document.getElementById(id);
+}
+
+function setText(el, text) {
+  if (el) el.textContent = text;
+}
+
+function setHidden(el, hidden) {
+  if (!el) return;
+  el.hidden = !!hidden;
+}
+
 const els = {
-  message: document.getElementById("message"),
-  settled: document.getElementById("settled"),
-  settledText: document.getElementById("settled-text"),
-  authGuest: document.getElementById("auth-guest"),
-  authUser: document.getElementById("auth-user"),
-  appMain: document.getElementById("app-main"),
-  userEmail: document.getElementById("user-email"),
-  nickForm: document.getElementById("nick-form"),
-  nickInput: document.getElementById("nick-input"),
-  nickBtn: document.getElementById("nick-btn"),
-  logoutBtn: document.getElementById("logout-btn"),
-  registerForm: document.getElementById("register-form"),
-  loginForm: document.getElementById("login-form"),
-  regName: document.getElementById("reg-name"),
-  regEmail: document.getElementById("reg-email"),
-  regPassword: document.getElementById("reg-password"),
-  registerBtn: document.getElementById("register-btn"),
-  loginEmail: document.getElementById("login-email"),
-  loginPassword: document.getElementById("login-password"),
-  loginBtn: document.getElementById("login-btn"),
-  contestTitle: document.getElementById("contest-title"),
-  picksHint: document.getElementById("picks-hint"),
-  saveBtn: document.getElementById("save-btn"),
-  lockBtn: document.getElementById("lock-btn"),
-  pickFields: document.getElementById("pick-fields"),
-  board: document.getElementById("board"),
+  message: $("message"),
+  settled: $("settled"),
+  settledText: $("settled-text"),
+  authGuest: $("auth-guest"),
+  authUser: $("auth-user"),
+  appMain: $("app-main"),
+  userName: $("user-name"),
+  userEmail: $("user-email"),
+  nickToggle: $("nick-toggle"),
+  nickForm: $("nick-form"),
+  nickInput: $("nick-input"),
+  nickBtn: $("nick-btn"),
+  nickCancel: $("nick-cancel"),
+  logoutWrap: $("logout-wrap"),
+  logoutBtn: $("logout-btn"),
+  registerForm: $("register-form"),
+  loginForm: $("login-form"),
+  regName: $("reg-name"),
+  regEmail: $("reg-email"),
+  regPassword: $("reg-password"),
+  registerBtn: $("register-btn"),
+  loginEmail: $("login-email"),
+  loginPassword: $("login-password"),
+  loginBtn: $("login-btn"),
+  contestTitle: $("contest-title"),
+  picksHint: $("picks-hint"),
+  saveBtn: $("save-btn"),
+  lockBtn: $("lock-btn"),
+  pickFields: $("pick-fields"),
+  board: $("board"),
 };
 
-/** @type {Array<{wikidataId:string,name:string,age:?number,birthDate:?string}|null>} */
+/** @type {Array<{wikidataId:string,name:string,age:?number,birthDate:?string,deathDate?:?string}|null>} */
 let picks = [null, null, null];
-/** @type {Array<{q:string,results:array,open:bool,timer:?number}>} */
+/** @type {Array<{q:string,results:array,open:bool,timer:?number,input:HTMLInputElement,list:HTMLElement,meta:HTMLElement,wrap:HTMLElement}>} */
 let slots = [];
 let state = null;
 let busy = false;
-let fieldsBuilt = false;
+let nickOpen = false;
 
 function setMessage(text) {
+  if (!els.message) return;
   if (!text) {
     els.message.hidden = true;
     els.message.textContent = "";
@@ -74,40 +92,26 @@ function takenSet() {
   return new Set(state?.takenWikidataIds || []);
 }
 
-function ensureSlots() {
-  if (fieldsBuilt) return;
-  fieldsBuilt = true;
-  els.pickFields.innerHTML = "";
-  slots = [];
+function bindSlots() {
+  if (slots.length) return;
   for (let i = 0; i < PICK_COUNT; i++) {
-    const wrap = document.createElement("div");
-    wrap.className = "ac-field";
-    wrap.dataset.slot = String(i);
-    wrap.innerHTML = `
-      <label>Tip ${i + 1}
-        <input class="ac-input" type="text" autocomplete="off" spellcheck="false"
-          placeholder="Začni písať meno celebrity…" />
-      </label>
-      <div class="ac-meta muted" hidden></div>
-      <ul class="ac-list" hidden></ul>
-    `;
-    const input = wrap.querySelector(".ac-input");
-    const list = wrap.querySelector(".ac-list");
-    const meta = wrap.querySelector(".ac-meta");
+    const wrap = document.querySelector(`.ac-field[data-slot="${i}"]`);
+    const input = $("tip-" + i) || wrap?.querySelector(".ac-input");
+    const list = $("tip-" + i + "-list") || wrap?.querySelector(".ac-list");
+    const meta = $("tip-" + i + "-meta") || wrap?.querySelector(".ac-meta");
+    if (!wrap || !input || !list || !meta) {
+      console.error("Missing tip DOM for slot", i);
+      continue;
+    }
     const slot = { q: "", results: [], open: false, timer: null, input, list, meta, wrap };
-    slots.push(slot);
-
+    slots[i] = slot;
     input.addEventListener("input", () => onType(i));
     input.addEventListener("focus", () => {
       if (slot.results.length) openList(i);
     });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeList(i);
-      if (e.key === "Backspace" && picks[i] && input.value === picks[i].name) {
-        // allow clear
-      }
     });
-    els.pickFields.appendChild(wrap);
   }
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".ac-field")) {
@@ -118,6 +122,7 @@ function ensureSlots() {
 
 function onType(i) {
   const slot = slots[i];
+  if (!slot) return;
   const val = slot.input.value.trim();
   if (picks[i] && val !== picks[i].name) {
     picks[i] = null;
@@ -135,6 +140,7 @@ function onType(i) {
 
 async function searchSlot(i, q) {
   const slot = slots[i];
+  if (!slot) return;
   slot.q = q;
   try {
     const data = await api(`/api/celebrity-search.php?q=${encodeURIComponent(q)}`);
@@ -149,17 +155,22 @@ async function searchSlot(i, q) {
 }
 
 function openList(i) {
-  slots[i].open = true;
-  slots[i].list.hidden = false;
+  const slot = slots[i];
+  if (!slot) return;
+  slot.open = true;
+  slot.list.hidden = false;
 }
 
 function closeList(i) {
-  slots[i].open = false;
-  slots[i].list.hidden = true;
+  const slot = slots[i];
+  if (!slot) return;
+  slot.open = false;
+  slot.list.hidden = true;
 }
 
 function renderList(i) {
   const slot = slots[i];
+  if (!slot) return;
   const taken = takenSet();
   const chosen = new Set(picks.filter(Boolean).map((p) => p.wikidataId));
   slot.list.innerHTML = "";
@@ -174,7 +185,11 @@ function renderList(i) {
     const mine = chosen.has(r.wikidataId) && picks[i]?.wikidataId !== r.wikidataId;
     li.className = "ac-item" + (occ || mine ? " disabled" : "");
     const age = r.age != null ? `${r.age} r.` : "vek ?";
-    const badge = occ ? `<span class="badge-occ">už obsadené</span>` : mine ? `<span class="badge-occ">už v tipoch</span>` : "";
+    const badge = occ
+      ? `<span class="badge-occ">už obsadené</span>`
+      : mine
+        ? `<span class="badge-occ">už v tipoch</span>`
+        : "";
     li.innerHTML = `<span class="ac-name">${escapeHtml(r.name)}</span>
       <span class="ac-sub muted">${escapeHtml(age)}${r.description ? " · " + escapeHtml(r.description) : ""}</span>
       ${badge}`;
@@ -194,6 +209,7 @@ function selectPick(i, r) {
     birthDate: r.birthDate ?? null,
   };
   const slot = slots[i];
+  if (!slot) return;
   slot.input.value = r.name;
   slot.meta.hidden = false;
   const age = r.age != null ? `${r.age} rokov` : "vek neznámy";
@@ -203,10 +219,11 @@ function selectPick(i, r) {
 }
 
 function syncFieldsFromPicks() {
-  ensureSlots();
+  bindSlots();
   for (let i = 0; i < PICK_COUNT; i++) {
     const p = picks[i];
     const slot = slots[i];
+    if (!slot) continue;
     const locked = !!state?.me?.entry?.locked;
     const settled = state?.contest?.status === "settled";
     slot.input.disabled = locked || settled || busy;
@@ -237,52 +254,73 @@ function updateActions() {
   const locked = !!me?.entry?.locked;
   const settled = state?.contest?.status === "settled";
   const n = filledCount();
-  els.picksHint.textContent = locked
-    ? "Tipy sú zamknuté."
-    : settled
-      ? "Súťaž uzavretá."
-      : `Vybrané ${n}/${PICK_COUNT} — po zámku už nejde meniť.`;
-  els.saveBtn.disabled = busy || locked || settled || n === 0;
-  els.lockBtn.disabled = busy || locked || settled || n !== PICK_COUNT;
+  setText(
+    els.picksHint,
+    locked
+      ? "Tipy sú zamknuté."
+      : settled
+        ? "Súťaž uzavretá."
+        : `Vybrané ${n}/${PICK_COUNT} — po zámku už nejde meniť.`
+  );
+  if (els.saveBtn) els.saveBtn.disabled = busy || locked || settled || n === 0;
+  if (els.lockBtn) els.lockBtn.disabled = busy || locked || settled || n !== PICK_COUNT;
+}
+
+function setNickOpen(open) {
+  nickOpen = !!open;
+  setHidden(els.nickForm, !nickOpen);
+  setHidden(els.nickToggle, nickOpen);
+  if (nickOpen && els.nickInput && state?.me) {
+    els.nickInput.value = state.me.name || "";
+    els.nickInput.focus();
+  }
 }
 
 function render() {
   if (!state) return;
   const me = state.me;
-  const locked = !!me?.entry?.locked;
   const settled = state.contest?.status === "settled";
 
-  els.contestTitle.textContent = state.contest?.title || "Ktorá celebrita umrie prvá?";
+  setText(els.contestTitle, state.contest?.title || "Ktorá celebrita umrie prvá?");
 
   if (settled) {
-    const winners = (state.board || [])
-      .filter((b) => (state.contest.winnerUserIds || []).includes(b.userId))
-      .map((b) => b.name)
-      .join(", ") || "—";
+    const winners =
+      (state.board || [])
+        .filter((b) => (state.contest.winnerUserIds || []).includes(b.userId))
+        .map((b) => b.name)
+        .join(", ") || "—";
     const celeb = state.contest.winnerName || state.contest.winnerWikidataId || "?";
-    els.settled.hidden = false;
-    els.settledText.textContent = `Gin putuje k: ${winners}. Prvá zo zamknutých tipov: ${celeb}.`;
+    setHidden(els.settled, false);
+    setText(els.settledText, `Gin putuje k: ${winners}. Prvá zo zamknutých tipov: ${celeb}.`);
   } else {
-    els.settled.hidden = true;
+    setHidden(els.settled, true);
   }
 
   if (!me) {
-    els.authGuest.hidden = false;
-    els.authUser.hidden = true;
-    els.appMain.hidden = true;
+    setHidden(els.authGuest, false);
+    setHidden(els.authUser, true);
+    setHidden(els.appMain, true);
+    setHidden(els.logoutWrap, true);
+    nickOpen = false;
   } else {
-    els.authGuest.hidden = true;
-    els.authUser.hidden = false;
-    els.appMain.hidden = false;
-    els.nickInput.value = me.name || "";
-    els.nickInput.disabled = busy;
-    els.nickBtn.disabled = busy;
-    els.userEmail.textContent = me.email || "";
-    ensureSlots();
+    setHidden(els.authGuest, true);
+    setHidden(els.authUser, false);
+    setHidden(els.appMain, false);
+    setHidden(els.logoutWrap, false);
+    setText(els.userName, me.name || "");
+    setText(els.userEmail, me.email || "");
+    if (els.nickInput) {
+      els.nickInput.disabled = busy;
+      if (!nickOpen) els.nickInput.value = me.name || "";
+    }
+    if (els.nickBtn) els.nickBtn.disabled = busy;
+    setNickOpen(nickOpen);
+    bindSlots();
     syncFieldsFromPicks();
     updateActions();
   }
 
+  if (!els.board) return;
   els.board.innerHTML = "";
   const rows = state.board || [];
   if (!rows.length) {
@@ -374,6 +412,7 @@ async function lockPicks() {
 
 async function saveNick(e) {
   e.preventDefault();
+  if (!els.nickInput) return;
   busy = true;
   render();
   try {
@@ -382,6 +421,7 @@ async function saveNick(e) {
       body: JSON.stringify({ name: els.nickInput.value }),
     });
     if (state?.me) state.me.name = data.user?.name || els.nickInput.value;
+    nickOpen = false;
     setMessage("Prezývka uložená.");
     await reload();
   } catch (err) {
@@ -395,6 +435,7 @@ async function saveNick(e) {
 async function logout() {
   await api("/api/auth-logout.php", { method: "POST", body: "{}" });
   picks = [null, null, null];
+  nickOpen = false;
   setMessage(null);
   await reload();
 }
@@ -402,7 +443,7 @@ async function logout() {
 async function register(e) {
   e.preventDefault();
   busy = true;
-  els.registerBtn.disabled = true;
+  if (els.registerBtn) els.registerBtn.disabled = true;
   try {
     await api("/api/auth-register.php", {
       method: "POST",
@@ -412,14 +453,14 @@ async function register(e) {
         password: els.regPassword.value,
       }),
     });
-    els.regPassword.value = "";
+    if (els.regPassword) els.regPassword.value = "";
     setMessage("Účet vytvorený — si prihlásený. Tipuj!");
     await reload();
   } catch (err) {
     setMessage(err.message);
   } finally {
     busy = false;
-    els.registerBtn.disabled = false;
+    if (els.registerBtn) els.registerBtn.disabled = false;
     render();
   }
 }
@@ -427,7 +468,7 @@ async function register(e) {
 async function login(e) {
   e.preventDefault();
   busy = true;
-  els.loginBtn.disabled = true;
+  if (els.loginBtn) els.loginBtn.disabled = true;
   try {
     await api("/api/auth-login.php", {
       method: "POST",
@@ -436,23 +477,35 @@ async function login(e) {
         password: els.loginPassword.value,
       }),
     });
-    els.loginPassword.value = "";
+    if (els.loginPassword) els.loginPassword.value = "";
     setMessage(null);
     await reload();
   } catch (err) {
     setMessage(err.message);
   } finally {
     busy = false;
-    els.loginBtn.disabled = false;
+    if (els.loginBtn) els.loginBtn.disabled = false;
     render();
   }
 }
 
-els.registerForm.addEventListener("submit", register);
-els.loginForm.addEventListener("submit", login);
-els.nickForm.addEventListener("submit", saveNick);
-els.logoutBtn.addEventListener("click", logout);
-els.saveBtn.addEventListener("click", savePicks);
-els.lockBtn.addEventListener("click", lockPicks);
+function onReady(fn) {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", fn);
+  } else {
+    fn();
+  }
+}
 
-reload().catch((e) => setMessage(e.message));
+onReady(() => {
+  bindSlots();
+  els.registerForm?.addEventListener("submit", register);
+  els.loginForm?.addEventListener("submit", login);
+  els.nickForm?.addEventListener("submit", saveNick);
+  els.nickToggle?.addEventListener("click", () => setNickOpen(true));
+  els.nickCancel?.addEventListener("click", () => setNickOpen(false));
+  els.logoutBtn?.addEventListener("click", logout);
+  els.saveBtn?.addEventListener("click", savePicks);
+  els.lockBtn?.addEventListener("click", lockPicks);
+  reload().catch((e) => setMessage(e.message));
+});
