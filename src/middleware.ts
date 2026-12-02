@@ -19,8 +19,8 @@ function isPayHostname(host: string): boolean {
 }
 
 function isTipyHostname(host: string): boolean {
+  // Production tipy.mudrc.sk is HostCreators — do not rewrite it on Vercel.
   const h = host.split(":")[0].trim().toLowerCase();
-  if (h === "tipy.mudrc.sk") return true;
   if (h === "tipy.localhost" || h === "tipy.127.0.0.1") return true;
   if (process.env.TIPY_FORCE_HOST === "1") return true;
   return false;
@@ -66,7 +66,8 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
 
-  // tipy.mudrc.sk → serve /tipy/* at site root (same pattern as pay)
+  // Local Next prototype only (tipy.localhost / TIPY_FORCE_HOST).
+  // Production tipy.mudrc.sk is HostCreators PHP (hosting/tipy.mudrc.sk), not Vercel.
   if (isTipyHostname(host)) {
     const passThrough =
       pathname.startsWith("/api/") ||

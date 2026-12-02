@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Tipovačka · tipy.mudrc.sk",
-  description: "Tipni, ktorá celebrita odíde prvá. Výhra: fľaša ginu.",
+  title: "Tipovačka · local prototype",
+  description:
+    "Lokálny Next prototyp. Produkcia tipy.mudrc.sk beží na HostCreators (PHP), nie na Verceli.",
   robots: { index: false, follow: false },
 };
 

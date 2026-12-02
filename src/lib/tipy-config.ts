@@ -1,4 +1,7 @@
-/** tipy.mudrc.sk — celebrity tipovačka (gin bottle prize). */
+/**
+ * Local Next.js prototype helpers for /tipy.
+ * Production tipy.mudrc.sk runs on HostCreators (hosting/tipy.mudrc.sk), DNS A → 193.163.77.169.
+ */
 
 function hostnameOnly(host: string | null | undefined): string {
   return String(host ?? "")
@@ -22,7 +25,7 @@ function isLocalHostname(host: string): boolean {
 export function isTipyHostname(host: string | null | undefined): boolean {
   const h = hostnameOnly(host);
   if (!h) return false;
-  if (h === "tipy.mudrc.sk") return true;
+  // Production tipy.mudrc.sk is HostCreators PHP — Next rewrite is local-only.
   if (h === "tipy.localhost" || h === "tipy.127.0.0.1") return true;
   if (process.env.TIPY_FORCE_HOST === "1") return true;
   return false;
@@ -86,10 +89,6 @@ export function tipyPublicOrigin(host?: string | null, proto?: string | null): s
     } catch {
       /* fall through */
     }
-  }
-
-  if (isProd || isTipyHostname(host)) {
-    return "https://tipy.mudrc.sk";
   }
 
   return "http://localhost:3000";

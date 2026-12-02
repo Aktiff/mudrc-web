@@ -1,36 +1,36 @@
 # Tipovačka (tipy.mudrc.sk)
 
+## Produkcia = HostCreators (nie Vercel)
+
+- **DNS:** `A tipy.mudrc.sk → 193.163.77.169` (rovnaké IP ako `fin.mudrc.sk`)
+- **Kód:** `hosting/tipy.mudrc.sk/` — PHP API + static UI, FTP do `public_html`
+- **Vzor:** ako `media.mudrc.sk` / `fin.mudrc.sk` (off-Vercel), nie ako `pay.mudrc.sk`
+- **Cron:** HostCreators crontab → `cron/wikipedia.php` (Wikidata P570)
+- **SMTP:** `smtp.hostcreators.sk:465` cez `mail-config.php` (nie PHP `mail()`)
+
+Next.js route `/tipy` v tomto repo je **lokálny UX prototyp / referencia**. Do produkcie sa nenasadzuje na Vercel domain.
+
 ## Product
 
 - Sign in with Google (Gmail).
 - Each user picks **exactly 3** celebrities, then **locks** (immutable).
-- Wikidata **P570** poll (Vercel Cron) detects death among locked picks.
-- Earliest death date among locked tips wins; all users who locked that celebrity are winners.
-- Announcement email to every registered user via **HostCreators SMTP** (`smtp.hostcreators.sk:465`).
+- Earliest Wikidata death among locked tips wins; default remíza = all who locked that celeb win.
+- Announcement email to every registered user.
 
 ## Code map
 
 | Area | Path |
 |------|------|
-| UI | `src/app/tipy/*`, `src/components/tipy/TipyApp.tsx` |
-| APIs | `src/app/api/tipy/**` |
-| Domain / storage | `src/lib/tipy-*.ts` |
-| Celebrity seed | `src/data/tipy-celebrities.json` |
-| Host rewrite | `src/middleware.ts` (`tipy.mudrc.sk` → `/tipy`) |
-| Cron | `vercel.json` → `/api/tipy/cron/wikipedia` |
+| **Production app** | `hosting/tipy.mudrc.sk/` |
 | Deploy notes | `hosting/tipy.mudrc.sk/README.md` |
+| Local Next prototype | `src/app/tipy/*`, `src/lib/tipy-*.ts` (optional) |
 
-## Dev without secrets
+## Ľuboš checklist
 
-- `TIPY_ALLOW_DEV_LOGIN` defaults on when Google OAuth env is missing (non-production).
-- Dev login + `[dev] simulovať úmrtie` exercise lock → settle → SMTP skip path.
-- Local store: `src/data/tipy-store.local.json` (gitignored).
-
-## Production checklist
-
-1. DNS + Vercel domain `tipy.mudrc.sk`
-2. Google OAuth client + redirect URIs
-3. SMTP mailbox password in Vercel env
-4. `TIPY_SESSION_SECRET` + `CRON_SECRET` / `TIPY_CRON_SECRET`
-5. Real celebrity list with Wikidata IDs
-6. `TIPY_ALLOW_DEV_LOGIN=0`
+1. DNS A record
+2. Subdomain document root + FTP upload
+3. `tipy-config.php` + `mail-config.php` (FTP only)
+4. Google OAuth redirect `https://tipy.mudrc.sk/api/auth-callback.php`
+5. Crontab every 6h
+6. Real `data/celebrities.json` + Wikidata IDs
+7. `allow_dev_login` = false in production

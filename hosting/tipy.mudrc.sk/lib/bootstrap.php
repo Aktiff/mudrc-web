@@ -1,0 +1,63 @@
+<?php
+declare(strict_types=1);
+
+header("X-Content-Type-Options: nosniff");
+
+$TIPY_ROOT = dirname(__DIR__);
+$TIPY_DATA = $TIPY_ROOT . "/data";
+
+function tipy_load_config(): array {
+  global $TIPY_ROOT;
+  $path = $TIPY_ROOT . "/tipy-config.php";
+  if (!is_file($path)) {
+    $path = $TIPY_ROOT . "/tipy-config.sample.php";
+  }
+  $cfg = require $path;
+  return is_array($cfg) ? $cfg : [];
+}
+
+function tipy_load_mail_config(): array {
+  global $TIPY_ROOT;
+  $path = $TIPY_ROOT . "/mail-config.php";
+  if (!is_file($path)) {
+    $path = $TIPY_ROOT . "/mail-config.sample.php";
+  }
+  $cfg = require $path;
+  return is_array($cfg) ? $cfg : [];
+}
+
+function tipy_json(array $payload, int $status = 200): void {
+  http_response_code($status);
+  header("Content-Type: application/json; charset=utf-8");
+  header("Cache-Control: private, no-store, max-age=0, must-revalidate");
+  echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  exit;
+}
+
+function tipy_read_json_body(): array {
+  $raw = file_get_contents("php://input");
+  if ($raw === false || $raw === "") {
+    return [];
+  }
+  $data = json_decode($raw, true);
+  return is_array($data) ? $data : [];
+}
+
+function tipy_b64url_encode(string $bin): string {
+  return rtrim(strtr(base64_encode($bin), "+/", "-_"), "=");
+}
+
+function tipy_b64url_decode(string $text): string {
+  $pad = 4 - (strlen($text) % 4);
+  if ($pad < 4) {
+    $text .= str_repeat("=", $pad);
+  }
+  $out = base64_decode(strtr($text, "-_", "+/"), true);
+  return $out === false ? "" : $out;
+}
+
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/auth.php";
+require_once __DIR__ . "/smtp.php";
+require_once __DIR__ . "/wikipedia.php";
+require_once __DIR__ . "/contest.php";

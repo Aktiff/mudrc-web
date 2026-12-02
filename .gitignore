@@ -50,6 +50,10 @@ src/data/moderator-grants.local.json
 hosting/media.mudrc.sk/media-config.php
 hosting/media.mudrc.sk/labels.data.php
 hosting/media.mudrc.sk/labels.lock
+hosting/tipy.mudrc.sk/tipy-config.php
+hosting/tipy.mudrc.sk/mail-config.php
+hosting/tipy.mudrc.sk/data/tipy-store.json.lock
+hosting/tipy.mudrc.sk/data/*.tmp.*
 
 .vercel
 .env*

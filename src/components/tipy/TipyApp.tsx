@@ -468,10 +468,8 @@ export default function TipyApp({
         </section>
 
         <p className="text-xs text-brand-muted pt-4 border-t border-brand-border">
-          Death watch: Wikidata P570 cez cron každých 6 h. Cesta v monorepe:{" "}
-          <code className="text-brand-text">{basePath || "/"}</code>
-          {" · "}
-          lokálne aj <code className="text-brand-text">/tipy</code>.
+          Toto je lokálny Next prototyp. Produkcia: HostCreators PHP v{" "}
+          <code className="text-brand-text">hosting/tipy.mudrc.sk</code> (DNS A → 193.163.77.169).
         </p>
       </div>
     </div>

@@ -17,13 +17,12 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Card checkout is **mock only** (instant paid) — no Stripe yet.
 
-### Tipovačka (`tipy.mudrc.sk`)
+### Tipovačka (`tipy.mudrc.sk`) — HostCreators
 
-- Local: [http://localhost:3000/tipy](http://localhost:3000/tipy)
-- DNS / Vercel: [`hosting/tipy.mudrc.sk/README.md`](hosting/tipy.mudrc.sk/README.md)
+- **Production:** PHP + static in [`hosting/tipy.mudrc.sk/`](hosting/tipy.mudrc.sk/) — DNS **A** `tipy.mudrc.sk` → `193.163.77.169` (same as `fin.mudrc.sk`), **not** Vercel
+- Deploy / secrets: [`hosting/tipy.mudrc.sk/README.md`](hosting/tipy.mudrc.sk/README.md)
 - Overview: [`docs/tipy-tipovacka.md`](docs/tipy-tipovacka.md)
-
-Google OAuth + HostCreators SMTP — see env list in the tipy hosting README. Without secrets, use **Dev login** locally.
+- Optional local Next prototype: [http://localhost:3000/tipy](http://localhost:3000/tipy) (reference only)
 
 ### Finance sync (`fin.mudrc.sk`)
 

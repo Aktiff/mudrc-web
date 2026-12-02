@@ -1,0 +1,13 @@
+{
+  "celebrities": [],
+  "users": [],
+  "entries": [],
+  "contest": {
+    "status": "open",
+    "winnerCelebrityId": null,
+    "winnerUserIds": [],
+    "settledAt": null,
+    "announcementSentAt": null,
+    "lastPollAt": null
+  }
+}
