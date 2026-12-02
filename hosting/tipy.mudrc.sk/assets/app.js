@@ -389,7 +389,7 @@ function render() {
     for (const row of rows) {
       const item = document.createElement("div");
       item.className = "card board-item";
-      let tipsHtml;
+      let tipsHtml = "";
       if (row.picks && row.picks.length) {
         tipsHtml = row.picks
           .map((p) => {
@@ -398,14 +398,13 @@ function render() {
             return escapeHtml(p.name + age + dead);
           })
           .join(" · ");
-      } else if (row.locked) {
-        tipsHtml = "—";
-      } else {
-        tipsHtml = `${row.pickCount}/${state.pickCount} tipov (skryté do zámku)`;
+      } else if (!row.locked) {
+        tipsHtml = "tipy skryté do zámku";
       }
+      // Locked others before my lock: only „zamknuté“, no celebrity names.
       item.innerHTML = `<div><strong>${escapeHtml(row.name)}</strong>
         <span class="muted"> · ${row.locked ? "zamknuté" : "odomknuté"}</span></div>
-        <div class="muted">${tipsHtml}</div>`;
+        ${tipsHtml ? `<div class="muted">${tipsHtml}</div>` : ""}`;
       els.board.appendChild(item);
     }
   }

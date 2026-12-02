@@ -28,14 +28,20 @@ if ($session) {
 
 $taken = tipy_taken_wikidata_ids($store, $session["userId"] ?? null);
 
+// Others' celebrity names only after *current user* locks (or contest settled).
+$meLocked = $meEntry && !empty($meEntry["locked"]);
+$contestSettled = (($store["contest"]["status"] ?? "") === "settled");
+$revealOthers = $meLocked || $contestSettled;
+
 $board = [];
 foreach ($store["entries"] as $entry) {
   $user = $usersById[$entry["userId"]] ?? null;
   $locked = !empty($entry["locked"]);
   $picks = tipy_normalize_picks($entry["picks"] ?? []);
   $isMe = $session && ($entry["userId"] ?? "") === $session["userId"];
-  // Own picks always visible; others only after lock
-  $visiblePicks = ($locked || $isMe)
+  // Own picks always; others' names only after my lock (or settled).
+  $showNames = $isMe || ($locked && $revealOthers);
+  $visiblePicks = $showNames
     ? array_map(static function ($p) use ($store) {
       $death = $store["deaths"][$p["wikidataId"]] ?? ($p["deathDate"] ?? null);
       return [
@@ -54,7 +60,8 @@ foreach ($store["entries"] as $entry) {
     "name" => $user["name"] ?? "Tipér",
     "locked" => $locked,
     "lockedAt" => $entry["lockedAt"] ?? null,
-    "pickCount" => count($picks),
+    // Don't leak how many tips others have until names may be revealed.
+    "pickCount" => ($isMe || $revealOthers) ? count($picks) : ($locked ? tipy_pick_count() : 0),
     "picks" => $visiblePicks,
   ];
 }
