@@ -103,7 +103,7 @@ function bindSlots() {
       console.error("Missing tip DOM for slot", i);
       continue;
     }
-    const slot = { q: "", results: [], open: false, timer: null, input, list, meta, wrap };
+    const slot = { q: "", results: [], open: false, timer: null, abort: null, input, list, meta, wrap };
     slots[i] = slot;
     input.addEventListener("input", () => onType(i));
     input.addEventListener("focus", () => {
@@ -131,26 +131,43 @@ function onType(i) {
   }
   clearTimeout(slot.timer);
   if (val.length < 2) {
+    if (slot.abort) {
+      try { slot.abort.abort(); } catch (_) {}
+      slot.abort = null;
+    }
     slot.results = [];
     closeList(i);
     return;
   }
-  slot.timer = setTimeout(() => searchSlot(i, val), 280);
+  // Debounce: wait until typing pauses (~sub-1s feel with fast API)
+  slot.timer = setTimeout(() => searchSlot(i, val), 400);
 }
 
 async function searchSlot(i, q) {
   const slot = slots[i];
   if (!slot) return;
   slot.q = q;
+  if (slot.abort) {
+    try { slot.abort.abort(); } catch (_) {}
+  }
+  slot.abort = typeof AbortController !== "undefined" ? new AbortController() : null;
   try {
-    const data = await api(`/api/celebrity-search.php?q=${encodeURIComponent(q)}`);
+    const res = await fetch(`/api/celebrity-search.php?q=${encodeURIComponent(q)}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      signal: slot.abort ? slot.abort.signal : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
     if (slot.q !== q) return;
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     slot.results = data.results || [];
     renderList(i);
   } catch (e) {
+    if (e && e.name === "AbortError") return;
+    if (slot.q !== q) return;
     slot.results = [];
     closeList(i);
-    setMessage(e.message);
+    setMessage(e.message || String(e));
   }
 }
 

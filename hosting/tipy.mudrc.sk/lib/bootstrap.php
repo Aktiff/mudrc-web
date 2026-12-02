@@ -56,15 +56,21 @@ function tipy_b64url_decode(string $text): string {
   return $out === false ? "" : $out;
 }
 
-function tipy_http_get_json(string $url, array $headers = []): array {
+function tipy_http_default_ua(): string {
+  return "mudrc-tipy/0.2 (https://tipy.mudrc.sk; tipy@mudrc.sk)";
+}
+
+function tipy_http_get_json(string $url, array $headers = [], int $timeout = 12): array {
   $headerLines = array_merge(["Accept: application/json"], $headers);
   if (function_exists("curl_init")) {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
       CURLOPT_HTTPHEADER => $headerLines,
       CURLOPT_RETURNTRANSFER => true,
-      CURLOPT_TIMEOUT => 30,
-      CURLOPT_USERAGENT => "mudrc-tipy/0.2 (https://tipy.mudrc.sk; tipy@mudrc.sk)",
+      CURLOPT_TIMEOUT => $timeout,
+      CURLOPT_CONNECTTIMEOUT => 4,
+      CURLOPT_USERAGENT => tipy_http_default_ua(),
+      CURLOPT_ENCODING => "",
     ]);
     $raw = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -74,7 +80,7 @@ function tipy_http_get_json(string $url, array $headers = []): array {
       "http" => [
         "method" => "GET",
         "header" => implode("\r\n", $headerLines) . "\r\n",
-        "timeout" => 30,
+        "timeout" => $timeout,
         "ignore_errors" => true,
       ],
     ]);
@@ -83,6 +89,56 @@ function tipy_http_get_json(string $url, array $headers = []): array {
   }
   $data = json_decode((string) $raw, true);
   return ["code" => $code, "data" => is_array($data) ? $data : []];
+}
+
+/**
+ * Parallel GET JSON. $keyedUrls = [key => url]. Returns [key => ['code'=>int,'data'=>array]].
+ */
+function tipy_http_get_json_multi(array $keyedUrls, array $headers = [], int $timeout = 10): array {
+  $out = [];
+  if (!$keyedUrls) {
+    return $out;
+  }
+  $headerLines = array_merge(["Accept: application/json"], $headers);
+  if (!function_exists("curl_multi_init")) {
+    foreach ($keyedUrls as $key => $url) {
+      $out[$key] = tipy_http_get_json((string) $url, $headers, $timeout);
+    }
+    return $out;
+  }
+  $mh = curl_multi_init();
+  $handles = [];
+  foreach ($keyedUrls as $key => $url) {
+    $ch = curl_init((string) $url);
+    curl_setopt_array($ch, [
+      CURLOPT_HTTPHEADER => $headerLines,
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_TIMEOUT => $timeout,
+      CURLOPT_CONNECTTIMEOUT => 4,
+      CURLOPT_USERAGENT => tipy_http_default_ua(),
+      CURLOPT_ENCODING => "",
+    ]);
+    curl_multi_add_handle($mh, $ch);
+    $handles[$key] = $ch;
+  }
+  $running = null;
+  do {
+    $status = curl_multi_exec($mh, $running);
+    if ($running) {
+      curl_multi_select($mh, 0.5);
+    }
+  } while ($running && $status === CURLM_OK);
+
+  foreach ($handles as $key => $ch) {
+    $raw = curl_multi_getcontent($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $data = json_decode((string) $raw, true);
+    $out[$key] = ["code" => $code, "data" => is_array($data) ? $data : []];
+    curl_multi_remove_handle($mh, $ch);
+    curl_close($ch);
+  }
+  curl_multi_close($mh);
+  return $out;
 }
 
 require_once __DIR__ . "/store.php";

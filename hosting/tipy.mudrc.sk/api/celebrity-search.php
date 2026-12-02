@@ -16,11 +16,14 @@ $store = tipy_load_store();
 $taken = tipy_taken_wikidata_ids($store, $session["userId"]);
 
 try {
+  $t0 = microtime(true);
   $results = tipy_celebrity_autocomplete($q, $taken);
+  $ms = (int) round((microtime(true) - $t0) * 1000);
   tipy_json([
     "q" => $q,
     "results" => $results,
-    "note" => "Wikipedia OpenSearch + Wikidata; living humans with age; soft P1050 illness filter.",
+    "ms" => $ms,
+    "note" => "Parallel Wikipedia OpenSearch + Wikidata; file cache 2h; soft P1050.",
   ]);
 } catch (Throwable $e) {
   tipy_json(["error" => "Vyhľadávanie zlyhalo: " . $e->getMessage(), "results" => []], 502);
