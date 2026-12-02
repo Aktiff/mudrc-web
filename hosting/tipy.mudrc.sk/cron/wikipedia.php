@@ -1,10 +1,9 @@
 <?php
 declare(strict_types=1);
 /**
- * HostCreators crontab (every 6h), e.g.:
- *   0 */6 * * * /usr/bin/php /home/.../tipy.mudrc.sk/cron/wikipedia.php
- * Or HTTP:
- *   wget -q -O- "https://tipy.mudrc.sk/cron/wikipedia.php?key=TIPY_CRON_SECRET"
+ * HostCreators crontab every 6h, e.g.:
+ *   0 star-slash-6 * * * /usr/bin/php /home/.../tipy.mudrc.sk/cron/wikipedia.php
+ * Or HTTP with ?key=TIPY_CRON_SECRET
  */
 require_once dirname(__DIR__) . "/lib/bootstrap.php";
 
@@ -37,7 +36,7 @@ if (!empty($poll["error"])) {
 
 $next = tipy_with_store_lock(static function (array $s) use ($poll) {
   foreach ($poll["newlyDead"] as $d) {
-    $s = tipy_apply_death($s, $d["celebrityId"], $d["deathDate"]);
+    $s = tipy_apply_death($s, (string) $d["wikidataId"], (string) $d["deathDate"]);
   }
   $s["contest"]["lastPollAt"] = gmdate("c");
   return $s;

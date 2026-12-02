@@ -8,15 +8,15 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "PUT" && ($_SERVER["REQUEST_METHOD"] 
 
 $session = tipy_current_session();
 if (!$session) {
-  tipy_json(["error" => "Prihlás sa cez Google."], 401);
+  tipy_json(["error" => "Prihlás sa."], 401);
 }
 
 $body = tipy_read_json_body();
-$ids = $body["celebrityIds"] ?? [];
+$picks = $body["picks"] ?? [];
 
 try {
   $saved = null;
-  tipy_with_store_lock(static function (array $store) use ($session, $ids, &$saved) {
+  tipy_with_store_lock(static function (array $store) use ($session, $picks, &$saved) {
     if (($store["contest"]["status"] ?? "") === "settled") {
       throw new RuntimeException("Súťaž je už uzavretá.");
     }
@@ -25,13 +25,22 @@ try {
         throw new RuntimeException("Tipy sú zamknuté — už ich nemôžeš meniť.");
       }
     }
-    $validated = tipy_validate_picks(is_array($ids) ? $ids : [], $store["celebrities"]);
-    if (!$validated["ok"]) {
-      throw new RuntimeException($validated["error"]);
+    $normalized = tipy_normalize_picks(is_array($picks) ? $picks : []);
+    $need = tipy_pick_count();
+    if (count($normalized) > $need) {
+      throw new RuntimeException("Maximum je {$need} tipov.");
+    }
+    // Soft check occupied while drafting (lock enforces hard)
+    $taken = tipy_taken_wikidata_ids($store, $session["userId"]);
+    foreach ($normalized as $p) {
+      if (!empty($taken[$p["wikidataId"]])) {
+        throw new RuntimeException("„{$p["name"]}“ — už obsadené.");
+      }
     }
     $entry = [
       "userId" => $session["userId"],
-      "celebrityIds" => $validated["ids"],
+      "contestId" => "contest-1",
+      "picks" => $normalized,
       "locked" => false,
       "lockedAt" => null,
       "updatedAt" => gmdate("c"),

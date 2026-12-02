@@ -206,6 +206,34 @@ function tipy_login_user(string $email, string $password): array {
   return tipy_public_user($found);
 }
 
+function tipy_update_nickname(string $userId, string $name): array {
+  $name = trim(preg_replace('/\s+/u', " ", $name) ?? $name);
+  if ($name === "") {
+    throw new RuntimeException("Zadaj prezývku.");
+  }
+  $nameKey = tipy_normalize_name($name);
+  $saved = null;
+  tipy_with_store_lock(static function (array $store) use ($userId, $name, $nameKey, &$saved) {
+    $found = false;
+    foreach ($store["users"] as &$u) {
+      if (($u["id"] ?? "") === $userId) {
+        $u["name"] = $name;
+        $u["nameKey"] = $nameKey;
+        $saved = $u;
+        $found = true;
+        break;
+      }
+    }
+    unset($u);
+    if (!$found) {
+      throw new RuntimeException("Používateľ neexistuje.");
+    }
+    return $store;
+  });
+  tipy_issue_session_for_user($saved);
+  return tipy_public_user($saved);
+}
+
 function tipy_auth_diagnostics(): array {
   $cfg = tipy_load_config();
   $secret = trim((string) ($cfg["session_secret"] ?? ""));

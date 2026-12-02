@@ -1,61 +1,69 @@
 <?php
 declare(strict_types=1);
 
-function tipy_celebrities_path(): string {
-  global $TIPY_DATA;
-  return $TIPY_DATA . "/celebrities.json";
-}
-
 function tipy_store_path(): string {
   global $TIPY_DATA;
   return $TIPY_DATA . "/tipy-store.json";
 }
 
-function tipy_empty_store(): array {
+function tipy_default_contest(): array {
   return [
-    "celebrities" => [],
-    "users" => [],
-    "entries" => [],
-    "contest" => [
-      "status" => "open",
-      "winnerCelebrityId" => null,
-      "winnerUserIds" => [],
-      "settledAt" => null,
-      "announcementSentAt" => null,
-      "lastPollAt" => null,
-    ],
+    "id" => "contest-1",
+    "title" => "Ktorá celebrita umrie prvá?",
+    "status" => "open",
+    "pickCount" => 3,
+    "winnerWikidataId" => null,
+    "winnerName" => null,
+    "winnerUserIds" => [],
+    "settledAt" => null,
+    "announcementSentAt" => null,
+    "lastPollAt" => null,
   ];
 }
 
-function tipy_read_celebrities_seed(): array {
-  $path = tipy_celebrities_path();
-  if (!is_file($path)) {
-    return [];
-  }
-  $raw = json_decode((string) file_get_contents($path), true);
-  return is_array($raw) ? $raw : [];
+function tipy_empty_store(): array {
+  return [
+    "users" => [],
+    "entries" => [],
+    "deaths" => [],
+    "contest" => tipy_default_contest(),
+  ];
 }
 
 function tipy_normalize_store(?array $data): array {
   $empty = tipy_empty_store();
   $store = is_array($data) ? $data : [];
-  $celebs = $store["celebrities"] ?? [];
-  if (!is_array($celebs) || count($celebs) === 0) {
-    $celebs = tipy_read_celebrities_seed();
+  $contestIn = is_array($store["contest"] ?? null) ? $store["contest"] : [];
+  $contest = array_merge(tipy_default_contest(), $contestIn);
+  $contest["title"] = "Ktorá celebrita umrie prvá?";
+  $contest["id"] = "contest-1";
+  $contest["status"] = ($contest["status"] ?? "") === "settled" ? "settled" : "open";
+  $contest["winnerUserIds"] = is_array($contest["winnerUserIds"] ?? null) ? $contest["winnerUserIds"] : [];
+
+  // Migrate legacy celebrityIds entries → picks[{wikidataId}]
+  $entries = [];
+  foreach (is_array($store["entries"] ?? null) ? $store["entries"] : [] as $e) {
+    if (!is_array($e)) {
+      continue;
+    }
+    if (!isset($e["picks"]) && isset($e["celebrityIds"]) && is_array($e["celebrityIds"])) {
+      $e["picks"] = [];
+      foreach ($e["celebrityIds"] as $cid) {
+        $e["picks"][] = ["wikidataId" => (string) $cid, "name" => (string) $cid, "age" => null, "birthDate" => null];
+      }
+    }
+    $e["contestId"] = $e["contestId"] ?? "contest-1";
+    $e["picks"] = is_array($e["picks"] ?? null) ? $e["picks"] : [];
+    $entries[] = $e;
   }
-  $contest = is_array($store["contest"] ?? null) ? $store["contest"] : $empty["contest"];
+
+  $deaths = is_array($store["deaths"] ?? null) ? $store["deaths"] : [];
+
   return tipy_settle_if_needed([
-    "celebrities" => $celebs,
     "users" => is_array($store["users"] ?? null) ? $store["users"] : [],
-    "entries" => is_array($store["entries"] ?? null) ? $store["entries"] : [],
-    "contest" => [
-      "status" => ($contest["status"] ?? "") === "settled" ? "settled" : "open",
-      "winnerCelebrityId" => $contest["winnerCelebrityId"] ?? null,
-      "winnerUserIds" => is_array($contest["winnerUserIds"] ?? null) ? $contest["winnerUserIds"] : [],
-      "settledAt" => $contest["settledAt"] ?? null,
-      "announcementSentAt" => $contest["announcementSentAt"] ?? null,
-      "lastPollAt" => $contest["lastPollAt"] ?? null,
-    ],
+    "entries" => $entries,
+    "deaths" => $deaths,
+    "contest" => $contest,
   ]);
 }
 

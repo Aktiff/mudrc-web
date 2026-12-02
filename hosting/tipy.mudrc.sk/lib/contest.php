@@ -7,105 +7,167 @@ function tipy_pick_count(): int {
   return $n > 0 ? $n : 3;
 }
 
-function tipy_normalize_ids($ids): array {
-  if (!is_array($ids)) {
+/** @return list<array{wikidataId:string,name:string,age:?int,birthDate:?string}> */
+function tipy_normalize_picks($picks): array {
+  if (!is_array($picks)) {
     return [];
   }
   $out = [];
   $seen = [];
-  foreach ($ids as $raw) {
-    $id = trim((string) $raw);
-    if ($id === "" || isset($seen[$id])) {
+  foreach ($picks as $raw) {
+    if (!is_array($raw)) {
       continue;
     }
-    $seen[$id] = true;
-    $out[] = $id;
+    $wid = trim((string) ($raw["wikidataId"] ?? ""));
+    $name = trim((string) ($raw["name"] ?? ""));
+    if ($wid === "" || $name === "" || isset($seen[$wid])) {
+      continue;
+    }
+    $seen[$wid] = true;
+    $age = $raw["age"] ?? null;
+    $out[] = [
+      "wikidataId" => $wid,
+      "name" => $name,
+      "age" => is_numeric($age) ? (int) $age : null,
+      "birthDate" => isset($raw["birthDate"]) ? (string) $raw["birthDate"] : null,
+    ];
   }
   return $out;
 }
 
-/** @return array{ok:bool, ids?:array, error?:string} */
-function tipy_validate_picks(array $celebrityIds, array $celebrities): array {
-  $ids = tipy_normalize_ids($celebrityIds);
+/** Wikidata IDs already locked by someone else. */
+function tipy_taken_wikidata_ids(array $store, ?string $exceptUserId = null): array {
+  $taken = [];
+  foreach ($store["entries"] as $entry) {
+    if (empty($entry["locked"])) {
+      continue;
+    }
+    if ($exceptUserId !== null && ($entry["userId"] ?? "") === $exceptUserId) {
+      continue;
+    }
+    foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
+      $taken[$p["wikidataId"]] = true;
+    }
+  }
+  return $taken;
+}
+
+/**
+ * @return array{ok:bool, picks?:array, error?:string, occupied?:list<string>}
+ */
+function tipy_validate_picks_for_lock(array $picks, array $store, string $userId): array {
+  $normalized = tipy_normalize_picks($picks);
   $need = tipy_pick_count();
-  if (count($ids) !== $need) {
+  if (count($normalized) !== $need) {
     return ["ok" => false, "error" => "Vyber presne {$need} celebrity."];
   }
-  $byId = [];
-  foreach ($celebrities as $c) {
-    if (isset($c["id"])) {
-      $byId[$c["id"]] = $c;
+  $taken = tipy_taken_wikidata_ids($store, $userId);
+  $occupied = [];
+  foreach ($normalized as $p) {
+    if (!empty($taken[$p["wikidataId"]])) {
+      $occupied[] = $p["wikidataId"];
     }
   }
-  foreach ($ids as $id) {
-    if (!isset($byId[$id])) {
-      return ["ok" => false, "error" => "Neznáma celebrita: {$id}"];
-    }
-    if (empty($byId[$id]["alive"])) {
-      $name = (string) ($byId[$id]["name"] ?? $id);
-      return ["ok" => false, "error" => "{$name} už nie je v hre."];
-    }
+  if ($occupied) {
+    return [
+      "ok" => false,
+      "error" => "Niektoré celebrity sú už obsadené.",
+      "occupied" => $occupied,
+    ];
   }
-  return ["ok" => true, "ids" => $ids];
+  return ["ok" => true, "picks" => $normalized];
 }
 
 function tipy_settle_if_needed(array $store): array {
   if (($store["contest"]["status"] ?? "") === "settled") {
     return $store;
   }
-  $lockedIds = [];
+
+  // Deaths recorded on picks: deathDate on pick objects after poll
+  $dead = [];
   foreach ($store["entries"] as $entry) {
     if (empty($entry["locked"])) {
       continue;
     }
-    foreach (tipy_normalize_ids($entry["celebrityIds"] ?? []) as $id) {
-      $lockedIds[$id] = true;
+    foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
+      $death = $p["deathDate"] ?? null;
+      // also check store-level deaths map
+      if (!$death && !empty($store["deaths"][$p["wikidataId"]])) {
+        $death = $store["deaths"][$p["wikidataId"]];
+      }
+      if (!$death) {
+        continue;
+      }
+      $dead[] = [
+        "wikidataId" => $p["wikidataId"],
+        "name" => $p["name"],
+        "deathDate" => (string) $death,
+      ];
     }
   }
-  $dead = [];
-  foreach ($store["celebrities"] as $c) {
-    $id = (string) ($c["id"] ?? "");
-    if ($id === "" || empty($lockedIds[$id])) {
-      continue;
+  if (!$dead && !empty($store["deaths"]) && is_array($store["deaths"])) {
+    foreach ($store["deaths"] as $wid => $deathDate) {
+      $name = (string) $wid;
+      foreach ($store["entries"] as $entry) {
+        if (empty($entry["locked"])) {
+          continue;
+        }
+        foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
+          if ($p["wikidataId"] === $wid) {
+            $name = $p["name"];
+            $dead[] = ["wikidataId" => $wid, "name" => $name, "deathDate" => (string) $deathDate];
+            break 2;
+          }
+        }
+      }
     }
-    if (!empty($c["alive"]) || empty($c["deathDate"])) {
-      continue;
-    }
-    $dead[] = $c;
   }
-  usort($dead, static function ($a, $b) {
-    return strcmp((string) $a["deathDate"], (string) $b["deathDate"]);
-  });
+
   if (!$dead) {
     return $store;
   }
+
+  usort($dead, static function ($a, $b) {
+    return strcmp((string) $a["deathDate"], (string) $b["deathDate"]);
+  });
   $winner = $dead[0];
-  $winnerId = (string) $winner["id"];
+  $wid = $winner["wikidataId"];
   $winnerUsers = [];
   foreach ($store["entries"] as $entry) {
     if (empty($entry["locked"])) {
       continue;
     }
-    if (in_array($winnerId, tipy_normalize_ids($entry["celebrityIds"] ?? []), true)) {
-      $winnerUsers[] = (string) $entry["userId"];
+    foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
+      if ($p["wikidataId"] === $wid) {
+        $winnerUsers[] = (string) $entry["userId"];
+        break;
+      }
     }
   }
+
   $store["contest"]["status"] = "settled";
-  $store["contest"]["winnerCelebrityId"] = $winnerId;
+  $store["contest"]["winnerWikidataId"] = $wid;
+  $store["contest"]["winnerName"] = $winner["name"];
   $store["contest"]["winnerUserIds"] = $winnerUsers;
   $store["contest"]["settledAt"] = gmdate("c");
   return $store;
 }
 
-function tipy_apply_death(array $store, string $celebrityId, string $deathDate): array {
-  foreach ($store["celebrities"] as &$c) {
-    if (($c["id"] ?? "") === $celebrityId) {
-      $c["alive"] = false;
-      $c["deathDate"] = $deathDate;
-      $c["deathConfirmedAt"] = gmdate("c");
-    }
+function tipy_apply_death(array $store, string $wikidataId, string $deathDate): array {
+  if (!isset($store["deaths"]) || !is_array($store["deaths"])) {
+    $store["deaths"] = [];
   }
-  unset($c);
+  $store["deaths"][$wikidataId] = $deathDate;
+  foreach ($store["entries"] as &$entry) {
+    foreach ($entry["picks"] as &$p) {
+      if (($p["wikidataId"] ?? "") === $wikidataId) {
+        $p["deathDate"] = $deathDate;
+        $p["alive"] = false;
+      }
+    }
+    unset($p);
+  }
+  unset($entry);
   return tipy_settle_if_needed($store);
 }
 
@@ -117,18 +179,11 @@ function tipy_send_winner_mail_if_needed(array $store): array {
     return ["attempted" => false, "sent" => 0, "alreadySent" => true];
   }
 
-  $celeb = null;
-  $wid = $store["contest"]["winnerCelebrityId"] ?? null;
-  foreach ($store["celebrities"] as $c) {
-    if (($c["id"] ?? null) === $wid) {
-      $celeb = $c;
-      break;
-    }
-  }
+  $celebName = (string) ($store["contest"]["winnerName"] ?? "neznáma celebrita");
+  $death = $store["deaths"][$store["contest"]["winnerWikidataId"] ?? ""] ?? "?";
   $winners = [];
-  $winnerIds = $store["contest"]["winnerUserIds"] ?? [];
   foreach ($store["users"] as $u) {
-    if (in_array($u["id"] ?? "", $winnerIds, true)) {
+    if (in_array($u["id"] ?? "", $store["contest"]["winnerUserIds"] ?? [], true)) {
       $winners[] = $u;
     }
   }
@@ -137,11 +192,9 @@ function tipy_send_winner_mail_if_needed(array $store): array {
     $names[] = $w["name"] ?: $w["email"];
   }
   $who = $names ? implode(", ", $names) : "nikto (?)";
-  $celebName = $celeb["name"] ?? "neznáma celebrita";
-  $death = $celeb["deathDate"] ?? "?";
 
   $subject = "Tipovačka: vyhráva {$who} — {$celebName}";
-  $text = "Ahoj,\n\nWikipedia/Wikidata hlási úmrtie celebrity z našej tipovačky.\n\n"
+  $text = "Ahoj,\n\nWikidata hlási úmrtie celebrity z tipovačky „Ktorá celebrita umrie prvá?“.\n\n"
     . "Celebrita: {$celebName}\nDátum: {$death}\nVyhráva fľašu ginu: {$who}\n\n— tipy.mudrc.sk\n";
   $html = "<p>Prvá zo zamknutých tipov: <strong>" . htmlspecialchars($celebName, ENT_QUOTES, "UTF-8")
     . "</strong> ({$death}).</p><p><strong>Vyhráva: "

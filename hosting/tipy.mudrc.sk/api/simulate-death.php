@@ -16,14 +16,14 @@ if (!tipy_allow_dev_tools() && !$bearerOk) {
 }
 
 $body = tipy_read_json_body();
-$celebrityId = trim((string) ($body["celebrityId"] ?? ""));
-if ($celebrityId === "") {
-  tipy_json(["error" => "celebrityId required"], 400);
+$wikidataId = trim((string) ($body["wikidataId"] ?? $body["celebrityId"] ?? ""));
+if ($wikidataId === "") {
+  tipy_json(["error" => "wikidataId required"], 400);
 }
 $deathDate = trim((string) ($body["deathDate"] ?? gmdate("Y-m-d")));
 
-$store = tipy_with_store_lock(static function (array $s) use ($celebrityId, $deathDate) {
-  return tipy_apply_death($s, $celebrityId, $deathDate);
+$store = tipy_with_store_lock(static function (array $s) use ($wikidataId, $deathDate) {
+  return tipy_apply_death($s, $wikidataId, $deathDate);
 });
 $mail = tipy_send_winner_mail_if_needed($store);
 $fresh = tipy_load_store();

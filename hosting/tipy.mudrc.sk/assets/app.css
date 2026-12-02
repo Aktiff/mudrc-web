@@ -366,3 +366,121 @@ input {
   margin-right: auto;
   text-align: center;
 }
+
+/* —— Nickname —— */
+.nick-block {
+  width: 100%;
+  max-width: 22rem;
+}
+
+.nick-form label {
+  margin: 0;
+}
+
+.nick-row {
+  display: flex;
+  gap: .5rem;
+  align-items: stretch;
+  margin-top: .3rem;
+}
+
+.nick-row input {
+  margin-top: 0;
+  flex: 1;
+}
+
+.btn-sm {
+  padding: .55rem 1rem;
+  min-height: 2.5rem;
+  width: auto;
+  max-width: none;
+  flex-shrink: 0;
+}
+
+/* —— Autocomplete picks —— */
+.pick-fields {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 28rem;
+  margin: 1.25rem auto 0;
+  text-align: left;
+}
+
+.ac-field {
+  position: relative;
+}
+
+.ac-field.occ .ac-meta {
+  color: #a33;
+}
+
+.ac-meta {
+  margin-top: .35rem;
+  font-size: .8rem;
+}
+
+.ac-list {
+  list-style: none;
+  margin: .35rem 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--card);
+  max-height: 16rem;
+  overflow: auto;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .08);
+  z-index: 5;
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.ac-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .15rem .75rem;
+  padding: .7rem .85rem;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.ac-item:last-child { border-bottom: none; }
+.ac-item:hover { background: var(--tint); }
+.ac-item.disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  background: #f3f3f3;
+}
+.ac-item.disabled:hover { background: #f3f3f3; }
+
+.ac-name {
+  font-weight: 600;
+  grid-column: 1;
+}
+
+.ac-sub {
+  grid-column: 1;
+  font-size: .8rem;
+}
+
+.badge-occ {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: .72rem;
+  font-weight: 700;
+  color: #a33;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.ac-empty {
+  padding: .85rem;
+}
+
+.filter-note {
+  margin-top: 1rem;
+  max-width: 28rem;
+}

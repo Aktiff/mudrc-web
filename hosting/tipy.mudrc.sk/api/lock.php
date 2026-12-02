@@ -8,12 +8,16 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
 
 $session = tipy_current_session();
 if (!$session) {
-  tipy_json(["error" => "Prihlás sa cez Google."], 401);
+  tipy_json(["error" => "Prihlás sa."], 401);
 }
+
+$body = tipy_read_json_body();
+$incomingPicks = isset($body["picks"]) && is_array($body["picks"]) ? $body["picks"] : null;
 
 try {
   $saved = null;
-  tipy_with_store_lock(static function (array $store) use ($session, &$saved) {
+  $occupied = [];
+  tipy_with_store_lock(static function (array $store) use ($session, $incomingPicks, &$saved, &$occupied) {
     if (($store["contest"]["status"] ?? "") === "settled") {
       throw new RuntimeException("Súťaž je už uzavretá.");
     }
@@ -24,28 +28,43 @@ try {
         break;
       }
     }
-    if ($idx === null) {
-      throw new RuntimeException("Najprv ulož 3 tipy.");
-    }
-    $row = $store["entries"][$idx];
+    $row = $idx !== null ? $store["entries"][$idx] : [
+      "userId" => $session["userId"],
+      "contestId" => "contest-1",
+      "picks" => [],
+      "locked" => false,
+      "lockedAt" => null,
+    ];
     if (!empty($row["locked"])) {
       $saved = $row;
       return $store;
     }
-    $validated = tipy_validate_picks($row["celebrityIds"] ?? [], $store["celebrities"]);
+    $picksSource = $incomingPicks !== null ? $incomingPicks : ($row["picks"] ?? []);
+    $validated = tipy_validate_picks_for_lock($picksSource, $store, $session["userId"]);
     if (!$validated["ok"]) {
-      throw new RuntimeException($validated["error"]);
+      $occupied = $validated["occupied"] ?? [];
+      throw new RuntimeException($validated["error"] ?? "Tipy sa nedajú zamknúť.");
     }
     $entry = $row;
-    $entry["celebrityIds"] = $validated["ids"];
+    $entry["contestId"] = "contest-1";
+    $entry["picks"] = $validated["picks"];
     $entry["locked"] = true;
     $entry["lockedAt"] = gmdate("c");
     $entry["updatedAt"] = gmdate("c");
-    $store["entries"][$idx] = $entry;
+    if ($idx === null) {
+      $store["entries"][] = $entry;
+    } else {
+      $store["entries"][$idx] = $entry;
+    }
     $saved = $entry;
     return $store;
   });
   tipy_json(["ok" => true, "entry" => $saved]);
 } catch (Throwable $e) {
-  tipy_json(["error" => $e->getMessage()], 400);
+  $payload = ["error" => $e->getMessage()];
+  if (!empty($occupied)) {
+    $payload["occupied"] = $occupied;
+    $payload["error"] = "už obsadené";
+  }
+  tipy_json($payload, 400);
 }

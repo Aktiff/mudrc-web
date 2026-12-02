@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tipovačka · tipy.mudrc.sk</title>
   <meta name="robots" content="noindex,nofollow" />
-  <meta name="description" content="Tipni, ktorá celebrita odíde prvá. Výhra: fľaša ginu." />
+  <meta name="description" content="Ktorá celebrita umrie prvá? Tipni 3 mená. Výhra: fľaša ginu." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -17,7 +17,7 @@
       <p class="eyebrow">tipy.mudrc.sk</p>
       <h1>Tipovačka</h1>
       <p class="lead">
-        Tipni, ktorá celebrita odíde prvá. Presne 3 tipy, potom zámok. Výhra:
+        Tipni, ktorá celebrita odíde prvá. Presne 3 tipy z Wikidata, potom zámok. Výhra:
         <strong>fľaša ginu</strong>.
       </p>
     </header>
@@ -35,10 +35,10 @@
           <p class="eyebrow">Registrácia povinná</p>
           <h2 class="auth-title">Musíš sa zaregistrovať</h2>
           <p class="muted">
-            Bez účtu tipovačku neuvidíš. Zadaj meno, e-mail a heslo — hneď ťa prihlásime.
+            Bez účtu tipovačku neuvidíš. Zadaj prezývku, e-mail a heslo — hneď ťa prihlásime.
           </p>
           <form id="register-form" class="auth-form">
-            <label>Meno<input id="reg-name" name="name" required autocomplete="nickname" placeholder="napr. Ľuboš" /></label>
+            <label>Prezývka<input id="reg-name" name="name" required autocomplete="nickname" placeholder="napr. Ľuboš" /></label>
             <label>E-mail<input id="reg-email" name="email" type="email" required autocomplete="email" placeholder="ty@email.com" /></label>
             <label>Heslo<input id="reg-password" name="password" type="password" required autocomplete="new-password" placeholder="ľubovoľné heslo" /></label>
             <button type="submit" class="btn btn-primary" id="register-btn">Registrovať</button>
@@ -59,8 +59,15 @@
 
     <section id="auth-user" class="section" hidden>
       <div class="user-bar">
-        <div>
-          <div id="user-name" style="font-weight:600"></div>
+        <div class="nick-block">
+          <form id="nick-form" class="nick-form">
+            <label>Prezývka
+              <span class="nick-row">
+                <input id="nick-input" name="nickname" required autocomplete="nickname" maxlength="64" />
+                <button type="submit" class="btn btn-outline btn-sm" id="nick-btn">Uložiť</button>
+              </span>
+            </label>
+          </form>
           <div id="user-email" class="muted"></div>
         </div>
         <button type="button" class="btn btn-outline" id="logout-btn">Odhlásiť</button>
@@ -68,10 +75,11 @@
     </section>
 
     <div id="app-main" hidden>
-      <section id="picks-section" class="section">
+      <section id="contest-section" class="section">
         <div class="section-head">
           <div>
-            <h2>Súťaže a tipy</h2>
+            <p class="eyebrow">Súťaž #1</p>
+            <h2 id="contest-title">Ktorá celebrita umrie prvá?</h2>
             <p id="picks-hint" class="muted"></p>
           </div>
           <div class="actions">
@@ -79,19 +87,23 @@
             <button type="button" class="btn btn-primary" id="lock-btn">Zamknúť tipy</button>
           </div>
         </div>
-        <div id="celeb-grid" class="grid"></div>
+
+        <div id="pick-fields" class="pick-fields"></div>
+        <p class="muted filter-note">
+          Len žijúce osoby. Filter chorôb (rakovina / terminálne) je best-effort cez Wikidata — nie je spoľahlivý na 100&nbsp;%.
+        </p>
       </section>
 
       <section class="section">
         <h2>Partia</h2>
-        <p class="muted">Zamknuté tipy sú viditeľné medzi kamarátmi. Pred zámkom sa tipy nezverejňujú.</p>
+        <p class="muted">Po zamknutí tipov vidíš tipy všetkých. Pred zámkom sú cudzie tipy skryté.</p>
         <div id="board" class="board"></div>
       </section>
     </div>
 
     <p class="foot">
-      Produkcia: HostCreators (A tipy.mudrc.sk → 193.163.77.169). Death watch: Wikidata P570 cez crontab
-      <code>cron/wikipedia.php</code>. SMTP: smtp.hostcreators.sk:465.
+      Produkcia: HostCreators (A tipy.mudrc.sk → 193.163.77.169). Autocomplete + death watch: Wikidata.
+      SMTP: smtp.hostcreators.sk:465.
     </p>
   </div>
   <script src="/assets/app.js" defer></script>
