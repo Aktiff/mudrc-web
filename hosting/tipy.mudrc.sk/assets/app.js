@@ -276,6 +276,56 @@ function setNickOpen(open) {
   }
 }
 
+function showLoggedInChrome(me) {
+  setHidden(els.authGuest, true);
+  setHidden(els.authUser, false);
+  setHidden(els.appMain, false);
+  setHidden(els.logoutWrap, false);
+  setText(els.userName, me?.name || "");
+  setText(els.userEmail, me?.email || "");
+}
+
+function showLoggedOutChrome() {
+  setHidden(els.authGuest, false);
+  setHidden(els.authUser, true);
+  setHidden(els.appMain, true);
+  setHidden(els.logoutWrap, true);
+  nickOpen = false;
+}
+
+/** Apply auth payload immediately so UI switches even before full state reload. */
+function applyAuthMe(me, opts = {}) {
+  if (!me || !me.userId) return;
+  if (!state) {
+    state = {
+      pickCount: PICK_COUNT,
+      contest: {
+        id: "contest-1",
+        title: "Ktorá celebrita umrie prvá?",
+        status: "open",
+        winnerUserIds: [],
+      },
+      board: [],
+      takenWikidataIds: [],
+      me: null,
+    };
+  }
+  state.me = {
+    userId: me.userId,
+    email: me.email || "",
+    name: me.name || "",
+    entry: me.entry ?? state.me?.entry ?? null,
+  };
+  if (opts.forceOpenContest) {
+    state.contest = state.contest || {};
+    if (state.contest.status !== "settled" || !state.contest.winnerWikidataId) {
+      state.contest.status = "open";
+    }
+  }
+  showLoggedInChrome(state.me);
+  render();
+}
+
 function render() {
   if (!state) return;
   const me = state.me;
@@ -296,19 +346,10 @@ function render() {
     setHidden(els.settled, true);
   }
 
-  if (!me) {
-    setHidden(els.authGuest, false);
-    setHidden(els.authUser, true);
-    setHidden(els.appMain, true);
-    setHidden(els.logoutWrap, true);
-    nickOpen = false;
+  if (!me || !me.userId) {
+    showLoggedOutChrome();
   } else {
-    setHidden(els.authGuest, true);
-    setHidden(els.authUser, false);
-    setHidden(els.appMain, false);
-    setHidden(els.logoutWrap, false);
-    setText(els.userName, me.name || "");
-    setText(els.userEmail, me.email || "");
+    showLoggedInChrome(me);
     if (els.nickInput) {
       els.nickInput.disabled = busy;
       if (!nickOpen) els.nickInput.value = me.name || "";
@@ -445,7 +486,7 @@ async function register(e) {
   busy = true;
   if (els.registerBtn) els.registerBtn.disabled = true;
   try {
-    await api("/api/auth-register.php", {
+    const data = await api("/api/auth-register.php", {
       method: "POST",
       body: JSON.stringify({
         name: els.regName.value,
@@ -454,7 +495,17 @@ async function register(e) {
       }),
     });
     if (els.regPassword) els.regPassword.value = "";
-    setMessage("Účet vytvorený — si prihlásený. Tipuj!");
+    if (data.created) {
+      setMessage("Účet vytvorený — si prihlásený. Tipuj!");
+    } else {
+      setMessage("Účet už existoval — prihlásený. Tipuj!");
+    }
+    applyAuthMe(data.me || {
+      userId: data.user?.id,
+      email: data.user?.email,
+      name: data.user?.name,
+      entry: null,
+    }, { forceOpenContest: true });
     await reload();
   } catch (err) {
     setMessage(err.message);
@@ -470,7 +521,7 @@ async function login(e) {
   busy = true;
   if (els.loginBtn) els.loginBtn.disabled = true;
   try {
-    await api("/api/auth-login.php", {
+    const data = await api("/api/auth-login.php", {
       method: "POST",
       body: JSON.stringify({
         email: els.loginEmail.value,
@@ -479,6 +530,12 @@ async function login(e) {
     });
     if (els.loginPassword) els.loginPassword.value = "";
     setMessage(null);
+    applyAuthMe(data.me || {
+      userId: data.user?.id,
+      email: data.user?.email,
+      name: data.user?.name,
+      entry: null,
+    }, { forceOpenContest: true });
     await reload();
   } catch (err) {
     setMessage(err.message);

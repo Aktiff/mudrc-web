@@ -18,6 +18,11 @@
 
 * { box-sizing: border-box; }
 
+/* Win over #app-main { display:flex } etc. — otherwise auth/contest panels stay visible. */
+[hidden] {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -376,7 +381,7 @@ input {
   min-width: 8rem;
 }
 
-#app-main {
+#app-main:not([hidden]) {
   width: 100%;
   max-width: var(--wrap-wide);
   margin: 0 auto;

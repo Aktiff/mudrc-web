@@ -12,13 +12,24 @@ $email = (string) ($body["email"] ?? "");
 $password = (string) ($body["password"] ?? "");
 
 try {
-  $user = tipy_register_user($name, $email, $password);
+  $result = tipy_register_user($name, $email, $password);
+  $user = $result["user"];
   tipy_issue_session_for_user([
     "id" => $user["id"],
     "email" => $user["email"],
     "name" => $user["name"],
   ]);
-  tipy_json(["ok" => true, "user" => $user]);
+  tipy_json([
+    "ok" => true,
+    "created" => !empty($result["created"]),
+    "user" => $user,
+    "me" => [
+      "userId" => $user["id"],
+      "email" => $user["email"],
+      "name" => $user["name"],
+      "entry" => null,
+    ],
+  ]);
 } catch (Throwable $e) {
   tipy_json(["error" => $e->getMessage()], 400);
 }

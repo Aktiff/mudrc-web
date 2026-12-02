@@ -1,17 +1,26 @@
 {
-  "users": [],
-  "entries": [],
-  "deaths": {},
-  "contest": {
-    "id": "contest-1",
-    "title": "Ktorá celebrita umrie prvá?",
-    "status": "open",
-    "pickCount": 3,
-    "winnerWikidataId": null,
-    "winnerName": null,
-    "winnerUserIds": [],
-    "settledAt": null,
-    "announcementSentAt": null,
-    "lastPollAt": null
-  }
+    "users": [
+        {
+            "id": "02894d4a31e12b3c8c3bab0b3f59e980",
+            "name": "A",
+            "nameKey": "a",
+            "email": "local-dup-14303f@example.com",
+            "passwordHash": "$2y$10$MPJYCGTWHEIj3RYgcQvoA.EhfpXEyKWt7.Tl/T8zhLnnmPT.Gfhs6",
+            "createdAt": "2026-12-02T10:27:17+00:00"
+        }
+    ],
+    "entries": [],
+    "deaths": [],
+    "contest": {
+        "id": "contest-1",
+        "title": "Ktorá celebrita umrie prvá?",
+        "status": "open",
+        "pickCount": 3,
+        "winnerWikidataId": null,
+        "winnerName": null,
+        "winnerUserIds": [],
+        "settledAt": null,
+        "announcementSentAt": null,
+        "lastPollAt": null
+    }
 }

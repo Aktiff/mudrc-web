@@ -136,6 +136,8 @@ function tipy_issue_session_for_user(array $user): void {
 
 /**
  * Register: unique by email. Creates account and caller issues session.
+ *
+ * @return array{user:array, created:bool}
  */
 function tipy_register_user(string $name, string $email, string $password): array {
   $name = trim(preg_replace('/\s+/u', " ", $name) ?? $name);
@@ -143,7 +145,7 @@ function tipy_register_user(string $name, string $email, string $password): arra
   $password = (string) $password;
 
   if ($name === "") {
-    throw new RuntimeException("Zadaj meno.");
+    throw new RuntimeException("Zadaj meno / prezývku.");
   }
   if (!tipy_valid_email($email)) {
     throw new RuntimeException("Zadaj platný e-mail.");
@@ -155,12 +157,20 @@ function tipy_register_user(string $name, string $email, string $password): arra
   $nameKey = tipy_normalize_name($name);
   $passwordHash = tipy_hash_password($password);
   $saved = null;
+  $created = false;
 
-  tipy_with_store_lock(static function (array $store) use ($name, $nameKey, $email, $passwordHash, &$saved) {
+  tipy_with_store_lock(static function (array $store) use ($name, $nameKey, $email, $password, $passwordHash, &$saved, &$created) {
     foreach ($store["users"] as $u) {
-      if (strtolower((string) ($u["email"] ?? "")) === $email) {
-        throw new RuntimeException("Tento e-mail už má účet — prihlás sa.");
+      if (strtolower((string) ($u["email"] ?? "")) !== $email) {
+        continue;
       }
+      // Existing account: login with provided password (do not claim "created").
+      if (empty($u["passwordHash"]) || !tipy_verify_password($password, (string) $u["passwordHash"])) {
+        throw new RuntimeException("Tento e-mail už má účet — prihlás sa (nesprávne heslo).");
+      }
+      $saved = $u;
+      $created = false;
+      return $store;
     }
     $saved = [
       "id" => bin2hex(random_bytes(16)),
@@ -171,10 +181,14 @@ function tipy_register_user(string $name, string $email, string $password): arra
       "createdAt" => gmdate("c"),
     ];
     $store["users"][] = $saved;
+    $created = true;
     return $store;
   });
 
-  return tipy_public_user($saved);
+  return [
+    "user" => tipy_public_user($saved),
+    "created" => $created,
+  ];
 }
 
 /**

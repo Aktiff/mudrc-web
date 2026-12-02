@@ -78,22 +78,18 @@ function tipy_validate_picks_for_lock(array $picks, array $store, string $userId
   return ["ok" => true, "picks" => $normalized];
 }
 
-function tipy_settle_if_needed(array $store): array {
-  if (($store["contest"]["status"] ?? "") === "settled") {
-    return $store;
-  }
-
-  // Deaths recorded on picks: deathDate on pick objects after poll
+/** Locked picks that have a real death date (pick or deaths map). */
+function tipy_locked_dead_picks(array $store): array {
   $dead = [];
+  $deaths = is_array($store["deaths"] ?? null) ? $store["deaths"] : [];
   foreach ($store["entries"] as $entry) {
     if (empty($entry["locked"])) {
       continue;
     }
     foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
       $death = $p["deathDate"] ?? null;
-      // also check store-level deaths map
-      if (!$death && !empty($store["deaths"][$p["wikidataId"]])) {
-        $death = $store["deaths"][$p["wikidataId"]];
+      if (!$death && !empty($deaths[$p["wikidataId"]])) {
+        $death = $deaths[$p["wikidataId"]];
       }
       if (!$death) {
         continue;
@@ -105,24 +101,34 @@ function tipy_settle_if_needed(array $store): array {
       ];
     }
   }
-  if (!$dead && !empty($store["deaths"]) && is_array($store["deaths"])) {
-    foreach ($store["deaths"] as $wid => $deathDate) {
-      $name = (string) $wid;
-      foreach ($store["entries"] as $entry) {
-        if (empty($entry["locked"])) {
-          continue;
-        }
-        foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
-          if ($p["wikidataId"] === $wid) {
-            $name = $p["name"];
-            $dead[] = ["wikidataId" => $wid, "name" => $name, "deathDate" => (string) $deathDate];
-            break 2;
-          }
-        }
-      }
-    }
+  return $dead;
+}
+
+/** Reopen contest-1 if marked settled without any confirmed locked death. */
+function tipy_repair_contest_status(array $store): array {
+  $status = (string) ($store["contest"]["status"] ?? "open");
+  $dead = tipy_locked_dead_picks($store);
+  if ($status === "settled" && !$dead) {
+    $store["contest"]["status"] = "open";
+    $store["contest"]["winnerWikidataId"] = null;
+    $store["contest"]["winnerName"] = null;
+    $store["contest"]["winnerUserIds"] = [];
+    $store["contest"]["settledAt"] = null;
+    // Keep announcementSentAt as historical flag if present.
+  }
+  if ($status !== "settled" && $status !== "open") {
+    $store["contest"]["status"] = $dead ? "settled" : "open";
+  }
+  return $store;
+}
+
+function tipy_settle_if_needed(array $store): array {
+  $store = tipy_repair_contest_status($store);
+  if (($store["contest"]["status"] ?? "") === "settled") {
+    return $store;
   }
 
+  $dead = tipy_locked_dead_picks($store);
   if (!$dead) {
     return $store;
   }

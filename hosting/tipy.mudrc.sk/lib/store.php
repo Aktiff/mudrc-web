@@ -37,8 +37,15 @@ function tipy_normalize_store(?array $data): array {
   $contest = array_merge(tipy_default_contest(), $contestIn);
   $contest["title"] = "Ktorá celebrita umrie prvá?";
   $contest["id"] = "contest-1";
+  // Only keep settled if explicit; repair runs in tipy_settle_if_needed.
   $contest["status"] = ($contest["status"] ?? "") === "settled" ? "settled" : "open";
   $contest["winnerUserIds"] = is_array($contest["winnerUserIds"] ?? null) ? $contest["winnerUserIds"] : [];
+  // Clear bogus winner fields when open.
+  if ($contest["status"] !== "settled") {
+    $contest["winnerWikidataId"] = $contest["winnerWikidataId"] ?? null;
+    $contest["winnerName"] = $contest["winnerName"] ?? null;
+    $contest["settledAt"] = null;
+  }
 
   // Migrate legacy celebrityIds entries → picks[{wikidataId}]
   $entries = [];
@@ -73,7 +80,15 @@ function tipy_load_store(): array {
     return tipy_normalize_store(null);
   }
   $raw = json_decode((string) file_get_contents($path), true);
-  return tipy_normalize_store(is_array($raw) ? $raw : null);
+  $rawArr = is_array($raw) ? $raw : null;
+  $store = tipy_normalize_store($rawArr);
+  // Persist reopen if disk still said settled without a real locked death.
+  $rawStatus = is_array($rawArr["contest"] ?? null) ? ($rawArr["contest"]["status"] ?? null) : null;
+  $newStatus = $store["contest"]["status"] ?? null;
+  if ($rawStatus === "settled" && $newStatus === "open") {
+    tipy_save_store($store);
+  }
+  return $store;
 }
 
 function tipy_save_store(array $store): void {

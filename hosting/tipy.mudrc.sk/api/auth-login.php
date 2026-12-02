@@ -17,7 +17,17 @@ try {
     "email" => $user["email"],
     "name" => $user["name"],
   ]);
-  tipy_json(["ok" => true, "user" => $user]);
+  tipy_json([
+    "ok" => true,
+    "created" => false,
+    "user" => $user,
+    "me" => [
+      "userId" => $user["id"],
+      "email" => $user["email"],
+      "name" => $user["name"],
+      "entry" => null,
+    ],
+  ]);
 } catch (Throwable $e) {
   tipy_json(["error" => $e->getMessage()], 400);
 }
