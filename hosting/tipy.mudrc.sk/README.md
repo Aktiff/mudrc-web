@@ -2,74 +2,70 @@
 
 Celebrity tipovačka (gin). **DNS A → `193.163.77.169`**. Deploy = FTP, PHP + static.
 
-**Súťaž #1:** „Ktorá celebrita umrie prvá?“ — 3 tipy cez Wikidata autocomplete, exclusive lock, board po zámku. Cena: fľaša ginu.
+**Súťaž #1:** „Ktorá celebrita umrie prvá?“ — 3 tipy + kurzy, exclusive lock, board po zámku. Cena: fľaša ginu.
 
 ## Auth (Google povinný)
 
-- **Len Google OAuth** — bez Google je tipovačka nedostupná (žiadna e-mail/heslo registrácia)
-- Session cookie `tipy_session`: Max-Age ~400 dní + slide-refresh pri každom API hite
-- Po logine editovateľná prezývka → `POST /api/nickname.php`
+- Len Google OAuth — bez Google tipovačka nedostupná
+- Session cookie `tipy_session`: ~400 dní + slide-refresh
+- Prezývka: `POST /api/nickname.php`
 
-### Google Cloud Console
+### Google Cloud
 
-1. Credentials → OAuth 2.0 Client ID (typ **Web application**)
-2. **Authorized redirect URI** (presne):
-   `https://tipy.mudrc.sk/api/auth-callback.php`
-3. Authorized JavaScript origins: `https://tipy.mudrc.sk`
-4. Skopíruj Client ID + Client secret do `tipy-config.php` na FTP
+Redirect URI (presne): `https://tipy.mudrc.sk/api/auth-callback.php`
 
-### Čo Ľuboš musí dať do `tipy-config.php`
+## Kredity, kurzy, admin
 
-Skopíruj `tipy-config.sample.php` → `tipy-config.php` (len cez FTP, **nie do gitu**) a vyplň:
+| Vec | Správanie |
+|-----|-----------|
+| Nový user | **10 kreditov** (`starting_credits`) |
+| Existujúci bez `credits` | auto-migrácia na 10 pri load store |
+| Zámok tipov | stojí `lockStake` kreditov (default 3) |
+| Kurzy | Tip 1/2/3 — default `[2, 3.5, 5]`; výplata `(stake/3)×kurz` pri výhre |
+| Admin | e-mail v `admin_emails` → panel **Kredity & kurzy** |
+
+### Čo Ľuboš dá do `tipy-config.php`
 
 | Kľúč | Hodnota |
 |------|---------|
-| `google_client_id` | OAuth Client ID z Google Cloud |
-| `google_client_secret` | OAuth Client secret |
-| `session_secret` | dlhý náhodný reťazec (cookie HMAC) |
-| `cron_secret` | secret pre `cron/wikipedia.php?secret=` |
+| `google_client_id` / `google_client_secret` | OAuth Web client |
+| `session_secret` / `cron_secret` | náhodné reťazce |
+| `admin_emails` | `["jeho@gmail.com"]` — **povinné pre admin panel** |
+| `starting_credits` | `10` |
+| `default_odds` | `[2.0, 3.5, 5.0]` |
+| `lock_stake` | `3` |
 | `public_base` | `https://tipy.mudrc.sk` |
-| `allow_dev_login` | `false` (produkcia) |
-| `allow_dev_tools` | `false` (produkcia) |
-| `pick_count` | `3` |
+| `allow_dev_*` | `false` |
 
-Redirect URI musí sedieť s `public_base` + `/api/auth-callback.php`.
+## Návrhy
 
-## Tips
+Prihlásený accordion **Návrhy**: celkové zlepšenia + nápady k súťaži #1 → `POST /api/suggestions.php`.
 
-- 3 textové polia + autocomplete `GET /api/celebrity-search.php?q=`
-- Len žijúci; illness filter best-effort
-- Lock: cudzie ID → **„už obsadené“** (bez mena kto)
-- Board: vlastné tipy vždy; cudzie mená až po vlastnom locku
+## FTP deploy (opatrne so store)
 
-## Deploy
-
-1. DNS A `tipy.mudrc.sk` → `193.163.77.169`
-2. FTP upload tohto priečinka — **skip live `data/tipy-store.json`**
-3. `tipy-config.php` + `mail-config.php` (FTP only; neprepisovať store)
-4. `data/` writable; crontab → `cron/wikipedia.php`
+1. Upload kódu (`api/`, `lib/`, `assets/`, `index.html`, samples)
+2. **Neprepisuj** live `data/tipy-store.json` — PHP pri loade doplní `credits`, `suggestions`, `contest.odds` / `lockStake`
+3. Do existujúceho `tipy-config.php` **pridaj** `admin_emails` (+ voliteľne starting_credits / default_odds / lock_stake)
+4. `mail-config.php` nechaj; crontab beží ďalej
 
 ## Routes
 
 | Path | Role |
 |------|------|
-| `/` | UI |
-| `/api/auth-google.php` | redirect → Google |
-| `/api/auth-callback.php` | OAuth callback → session |
-| `/api/auth-logout.php` | POST |
-| `/api/auth-dev-login.php` | POST (len `allow_dev_login`) |
-| `/api/nickname.php` | POST/PUT `{name}` |
-| `/api/state.php` | contest + board + me |
-| `/api/celebrity-search.php` | GET `?q=` |
-| `/api/picks.php` | PUT picks |
-| `/api/lock.php` | POST lock |
-| `/cron/wikipedia.php` | death poll + mail |
+| `/api/auth-google.php` | → Google |
+| `/api/auth-callback.php` | OAuth callback |
+| `/api/suggestions.php` | GET/POST návrhy |
+| `/api/admin-credits.php` | POST `{userId, delta}` admin |
+| `/api/admin-odds.php` | POST `{odds, lockStake}` admin |
+| `/api/state.php` | contest + board + me + suggestions |
+| `/api/lock.php` | lock + debit stake |
+| `/cron/wikipedia.php` | death poll + payout credits |
 
 ## Local smoke
 
 ```bash
 cd hosting/tipy.mudrc.sk
 cp tipy-config.sample.php tipy-config.php
-# allow_dev_login => true pre lokál bez Google
+# allow_dev_login => true; admin_emails => ["dev@tipy.local"]
 php -S 127.0.0.1:8088
 ```

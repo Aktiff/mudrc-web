@@ -25,12 +25,16 @@ function tipy_normalize_picks($picks): array {
     }
     $seen[$wid] = true;
     $age = $raw["age"] ?? null;
-    $out[] = [
+    $row = [
       "wikidataId" => $wid,
       "name" => $name,
       "age" => is_numeric($age) ? (int) $age : null,
       "birthDate" => isset($raw["birthDate"]) ? (string) $raw["birthDate"] : null,
     ];
+    if (isset($raw["odds"]) && is_numeric($raw["odds"])) {
+      $row["odds"] = round((float) $raw["odds"], 2);
+    }
+    $out[] = $row;
   }
   return $out;
 }
@@ -156,6 +160,55 @@ function tipy_settle_if_needed(array $store): array {
   $store["contest"]["winnerName"] = $winner["name"];
   $store["contest"]["winnerUserIds"] = $winnerUsers;
   $store["contest"]["settledAt"] = gmdate("c");
+  return tipy_pay_winner_credits($store, $wid);
+}
+
+/**
+ * Pay winners stake×kurz for the winning tip slot (once per settle).
+ */
+function tipy_pay_winner_credits(array $store, string $winnerWikidataId): array {
+  if (!empty($store["contest"]["creditsSettledAt"])) {
+    return $store;
+  }
+  $paid = false;
+  foreach ($store["entries"] as $entry) {
+    if (empty($entry["locked"])) {
+      continue;
+    }
+    $picks = tipy_normalize_picks($entry["picks"] ?? []);
+    $slot = null;
+    foreach ($picks as $i => $p) {
+      if ($p["wikidataId"] === $winnerWikidataId) {
+        $slot = $i;
+        break;
+      }
+    }
+    if ($slot === null) {
+      continue;
+    }
+    $oddsList = tipy_normalize_odds(
+      $entry["odds"] ?? ($store["contest"]["odds"] ?? tipy_default_odds()),
+      count($picks) ?: tipy_pick_count()
+    );
+    $stakeTotal = (int) ($entry["stake"] ?? ($store["contest"]["lockStake"] ?? tipy_default_lock_stake()));
+    $n = max(1, count($picks));
+    $stakePer = $stakeTotal / $n;
+    $odd = $oddsList[$slot] ?? 2.0;
+    $payout = (int) max(0, round($stakePer * $odd));
+    if ($payout <= 0) {
+      continue;
+    }
+    $uid = (string) ($entry["userId"] ?? "");
+    $idx = tipy_find_user_index($store, $uid);
+    if ($idx === null) {
+      continue;
+    }
+    $store["users"][$idx]["credits"] = tipy_user_credits($store["users"][$idx]) + $payout;
+    $paid = true;
+  }
+  if ($paid || !empty($store["contest"]["winnerUserIds"])) {
+    $store["contest"]["creditsSettledAt"] = gmdate("c");
+  }
   return $store;
 }
 

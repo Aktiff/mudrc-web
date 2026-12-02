@@ -141,8 +141,9 @@ function tipy_http_get_json_multi(array $keyedUrls, array $headers = [], int $ti
   return $out;
 }
 
-require_once __DIR__ . "/store.php";
 require_once __DIR__ . "/auth.php";
+require_once __DIR__ . "/admin.php";
+require_once __DIR__ . "/store.php";
 require_once __DIR__ . "/smtp.php";
 require_once __DIR__ . "/wikipedia.php";
 require_once __DIR__ . "/contest.php";

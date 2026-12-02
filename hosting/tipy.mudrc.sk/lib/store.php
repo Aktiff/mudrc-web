@@ -13,10 +13,13 @@ function tipy_default_contest(): array {
     "prize" => "fľaša ginu",
     "status" => "open",
     "pickCount" => 3,
+    "odds" => [2.0, 3.5, 5.0],
+    "lockStake" => 3,
     "winnerWikidataId" => null,
     "winnerName" => null,
     "winnerUserIds" => [],
     "settledAt" => null,
+    "creditsSettledAt" => null,
     "announcementSentAt" => null,
     "lastPollAt" => null,
   ];
@@ -27,6 +30,7 @@ function tipy_empty_store(): array {
     "users" => [],
     "entries" => [],
     "deaths" => [],
+    "suggestions" => [],
     "contest" => tipy_default_contest(),
   ];
 }
@@ -41,6 +45,11 @@ function tipy_normalize_store(?array $data): array {
     ? (string) $contest["prize"]
     : "fľaša ginu";
   $contest["id"] = "contest-1";
+  $pickN = tipy_config_pick_count();
+  $contest["pickCount"] = $pickN;
+  $contest["odds"] = tipy_normalize_odds($contest["odds"] ?? tipy_default_odds(), $pickN);
+  $lockStake = (int) ($contest["lockStake"] ?? tipy_default_lock_stake());
+  $contest["lockStake"] = $lockStake > 0 ? $lockStake : tipy_default_lock_stake();
   // Only keep settled if explicit; repair runs in tipy_settle_if_needed.
   $contest["status"] = ($contest["status"] ?? "") === "settled" ? "settled" : "open";
   $contest["winnerUserIds"] = is_array($contest["winnerUserIds"] ?? null) ? $contest["winnerUserIds"] : [];
@@ -49,6 +58,7 @@ function tipy_normalize_store(?array $data): array {
     $contest["winnerWikidataId"] = $contest["winnerWikidataId"] ?? null;
     $contest["winnerName"] = $contest["winnerName"] ?? null;
     $contest["settledAt"] = null;
+    $contest["creditsSettledAt"] = null;
   }
 
   // Migrate legacy celebrityIds entries → picks[{wikidataId}]
@@ -69,13 +79,33 @@ function tipy_normalize_store(?array $data): array {
   }
 
   $deaths = is_array($store["deaths"] ?? null) ? $store["deaths"] : [];
+  $suggestions = [];
+  foreach (is_array($store["suggestions"] ?? null) ? $store["suggestions"] : [] as $s) {
+    if (!is_array($s) || trim((string) ($s["text"] ?? "")) === "") {
+      continue;
+    }
+    $suggestions[] = [
+      "id" => (string) ($s["id"] ?? bin2hex(random_bytes(8))),
+      "userId" => (string) ($s["userId"] ?? ""),
+      "authorName" => (string) ($s["authorName"] ?? "Tipér"),
+      "scope" => (($s["scope"] ?? "") === "contest") ? "contest" : "overall",
+      "contestId" => ($s["scope"] ?? "") === "contest"
+        ? (string) ($s["contestId"] ?? "contest-1")
+        : null,
+      "text" => (string) $s["text"],
+      "createdAt" => (string) ($s["createdAt"] ?? gmdate("c")),
+    ];
+  }
 
-  return tipy_settle_if_needed([
+  $normalized = [
     "users" => is_array($store["users"] ?? null) ? $store["users"] : [],
     "entries" => $entries,
     "deaths" => $deaths,
+    "suggestions" => $suggestions,
     "contest" => $contest,
-  ]);
+  ];
+  $normalized = tipy_migrate_user_credits($normalized);
+  return tipy_settle_if_needed($normalized);
 }
 
 function tipy_load_store(): array {
@@ -89,7 +119,23 @@ function tipy_load_store(): array {
   // Persist reopen if disk still said settled without a real locked death.
   $rawStatus = is_array($rawArr["contest"] ?? null) ? ($rawArr["contest"]["status"] ?? null) : null;
   $newStatus = $store["contest"]["status"] ?? null;
-  if ($rawStatus === "settled" && $newStatus === "open") {
+  $persist = ($rawStatus === "settled" && $newStatus === "open");
+  // Migrate credits / suggestions / odds into live store without FTP overwrite.
+  if (is_array($rawArr)) {
+    if (!isset($rawArr["suggestions"])) {
+      $persist = true;
+    }
+    if (!isset($rawArr["contest"]["odds"]) || !isset($rawArr["contest"]["lockStake"])) {
+      $persist = true;
+    }
+    foreach ($rawArr["users"] ?? [] as $ru) {
+      if (is_array($ru) && !array_key_exists("credits", $ru)) {
+        $persist = true;
+        break;
+      }
+    }
+  }
+  if ($persist) {
     tipy_save_store($store);
   }
   return $store;

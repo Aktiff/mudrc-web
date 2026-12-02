@@ -69,6 +69,7 @@ function tipy_public_user(array $user): array {
     "nameKey" => (string) ($user["nameKey"] ?? ""),
     "email" => (string) ($user["email"] ?? ""),
     "picture" => $user["picture"] ?? null,
+    "credits" => tipy_user_credits($user),
     "createdAt" => (string) ($user["createdAt"] ?? ""),
   ];
 }
@@ -283,6 +284,7 @@ function tipy_upsert_user(array $profile): array {
       "name" => $name,
       "nameKey" => tipy_normalize_name($name),
       "picture" => $profile["picture"] ?? null,
+      "credits" => tipy_default_credits(),
       "createdAt" => gmdate("c"),
     ];
     $store["users"][] = $saved;

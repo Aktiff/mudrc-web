@@ -38,10 +38,23 @@ const els = {
   contestTitle: $("contest-title"),
   contestPrize: $("contest-prize"),
   picksHint: $("picks-hint"),
+  oddsHint: $("odds-hint"),
   saveBtn: $("save-btn"),
   lockBtn: $("lock-btn"),
   pickFields: $("pick-fields"),
   board: $("board"),
+  userCredits: $("user-credits"),
+  creditsValue: $("credits-value"),
+  sugOverallForm: $("sug-overall-form"),
+  sugContestForm: $("sug-contest-form"),
+  sugOverallText: $("sug-overall-text"),
+  sugContestText: $("sug-contest-text"),
+  sugOverallList: $("sug-overall-list"),
+  sugContestList: $("sug-contest-list"),
+  adminSection: $("admin-section"),
+  adminOddsForm: $("admin-odds-form"),
+  adminUsers: $("admin-users"),
+  lockStake: $("lock-stake"),
 };
 
 /** @type {Array<{wikidataId:string,name:string,age:?number,birthDate:?string,deathDate?:?string}|null>} */
@@ -264,21 +277,107 @@ function syncFieldsFromPicks() {
   }
 }
 
+function contestOdds() {
+  const o = state?.contest?.odds;
+  if (Array.isArray(o) && o.length) return o.map((x) => Number(x) || 2);
+  return [2, 3.5, 5];
+}
+
+function lockStake() {
+  return Number(state?.contest?.lockStake) > 0 ? Number(state.contest.lockStake) : PICK_COUNT;
+}
+
 function updateActions() {
   const me = state?.me;
   const locked = !!me?.entry?.locked;
   const settled = state?.contest?.status === "settled";
   const n = filledCount();
+  const stake = lockStake();
+  const credits = Number(me?.credits ?? 0);
   setText(
     els.picksHint,
     locked
-      ? "Tipy sú zamknuté."
+      ? `Tipy sú zamknuté${me?.entry?.stake != null ? ` (stávka ${me.entry.stake} kr.)` : ""}.`
       : settled
         ? "Súťaž uzavretá."
-        : `Vybrané ${n}/${PICK_COUNT} — po zámku už nejde meniť.`
+        : `Vybrané ${n}/${PICK_COUNT} — zámok stojí ${stake} kreditov (máš ${credits}).`
   );
+  const odds = contestOdds();
+  for (let i = 0; i < PICK_COUNT; i++) {
+    const el = $("kurz-" + i);
+    if (el) el.textContent = odds[i] != null ? `· kurz ${odds[i]}` : "";
+  }
+  if (els.oddsHint) {
+    els.oddsHint.textContent = locked
+      ? "Kurzy boli zamknuté spolu s tipmi."
+      : `Pri výhre tipu dostaneš (stávka/${PICK_COUNT}) × kurz. Stávka pri zámku: ${stake} kr.`;
+  }
   if (els.saveBtn) els.saveBtn.disabled = busy || locked || settled || n === 0;
-  if (els.lockBtn) els.lockBtn.disabled = busy || locked || settled || n !== PICK_COUNT;
+  if (els.lockBtn) {
+    els.lockBtn.disabled = busy || locked || settled || n !== PICK_COUNT || credits < stake;
+  }
+}
+
+function renderSuggestions() {
+  const rows = state?.suggestions || [];
+  const overall = rows.filter((s) => s.scope !== "contest");
+  const contest = rows.filter((s) => s.scope === "contest");
+  const paint = (el, list) => {
+    if (!el) return;
+    if (!list.length) {
+      el.innerHTML = `<p class="muted">Zatiaľ žiadne návrhy.</p>`;
+      return;
+    }
+    el.innerHTML = list
+      .slice()
+      .reverse()
+      .map(
+        (s) => `<article class="sug-item">
+        <div><strong>${escapeHtml(s.authorName || "Tipér")}</strong>
+          <span class="muted"> · ${escapeHtml((s.createdAt || "").slice(0, 10))}</span></div>
+        <p>${escapeHtml(s.text)}</p>
+      </article>`
+      )
+      .join("");
+  };
+  paint(els.sugOverallList, overall);
+  paint(els.sugContestList, contest);
+}
+
+function renderAdmin() {
+  const isAdmin = !!state?.me?.isAdmin;
+  setHidden(els.adminSection, !isAdmin);
+  if (!isAdmin) return;
+  const odds = contestOdds();
+  for (let i = 0; i < PICK_COUNT; i++) {
+    const inp = $("odds-" + i);
+    if (inp && document.activeElement !== inp) inp.value = String(odds[i] ?? 2);
+  }
+  if (els.lockStake && document.activeElement !== els.lockStake) {
+    els.lockStake.value = String(lockStake());
+  }
+  if (!els.adminUsers) return;
+  const users = state.adminUsers || [];
+  if (!users.length) {
+    els.adminUsers.innerHTML = `<p class="muted">Žiadni hráči.</p>`;
+    return;
+  }
+  els.adminUsers.innerHTML = users
+    .map(
+      (u) => `<div class="admin-user card" data-uid="${escapeHtml(u.id)}">
+      <div><strong>${escapeHtml(u.name || "?")}</strong>
+        <span class="muted"> · ${escapeHtml(u.email || "")}</span>
+        <div>Kredity: <strong class="admin-cr">${u.credits}</strong></div>
+      </div>
+      <div class="admin-user-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-delta="1">+1</button>
+        <button type="button" class="btn btn-outline btn-sm" data-delta="5">+5</button>
+        <button type="button" class="btn btn-outline btn-sm" data-delta="-1">−1</button>
+        <button type="button" class="btn btn-outline btn-sm" data-delta="-5">−5</button>
+      </div>
+    </div>`
+    )
+    .join("");
 }
 
 function setNickOpen(open) {
@@ -298,6 +397,10 @@ function showLoggedInChrome(me) {
   setHidden(els.logoutWrap, false);
   setText(els.userName, me?.name || "");
   setText(els.userEmail, me?.email || "");
+  if (els.userCredits) {
+    els.userCredits.hidden = false;
+    setText(els.creditsValue, String(me?.credits ?? 0));
+  }
 }
 
 function showLoggedOutChrome() {
@@ -397,6 +500,9 @@ function render() {
     updateActions();
   }
 
+  renderSuggestions();
+  renderAdmin();
+
   if (!els.board) return;
   els.board.innerHTML = "";
   const rows = state.board || [];
@@ -412,7 +518,8 @@ function render() {
           .map((p) => {
             const age = p.age != null ? ` (${p.age})` : "";
             const dead = p.deathDate ? ` †${p.deathDate}` : "";
-            return escapeHtml(p.name + age + dead);
+            const kurz = p.odds != null ? ` @${p.odds}` : "";
+            return escapeHtml(p.name + age + dead + kurz);
           })
           .join(" · ");
       } else if (!row.locked) {
@@ -467,7 +574,8 @@ async function savePicks() {
 }
 
 async function lockPicks() {
-  if (!confirm(`Naozaj zamknúť ${PICK_COUNT} tipy? Potom ich už nejde zmeniť.`)) return;
+  const stake = lockStake();
+  if (!confirm(`Naozaj zamknúť ${PICK_COUNT} tipy za ${stake} kreditov? Potom ich už nejde zmeniť.`)) return;
   busy = true;
   render();
   try {
@@ -574,6 +682,71 @@ function onReady(fn) {
   }
 }
 
+async function submitSuggestion(scope, textEl, btn) {
+  const text = (textEl?.value || "").trim();
+  if (!text) return;
+  busy = true;
+  if (btn) btn.disabled = true;
+  try {
+    await api("/api/suggestions.php", {
+      method: "POST",
+      body: JSON.stringify({
+        scope,
+        contestId: scope === "contest" ? "contest-1" : null,
+        text,
+      }),
+    });
+    if (textEl) textEl.value = "";
+    setMessage("Návrh odoslaný. Ďakujeme!");
+    await reload();
+  } catch (e) {
+    setMessage(e.message);
+  } finally {
+    busy = false;
+    if (btn) btn.disabled = false;
+    render();
+  }
+}
+
+async function saveOdds(e) {
+  e.preventDefault();
+  const odds = [0, 1, 2].map((i) => Number($("odds-" + i)?.value));
+  const stake = Number(els.lockStake?.value);
+  busy = true;
+  render();
+  try {
+    await api("/api/admin-odds.php", {
+      method: "POST",
+      body: JSON.stringify({ odds, lockStake: stake }),
+    });
+    setMessage("Kurzy uložené.");
+    await reload();
+  } catch (err) {
+    setMessage(err.message);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function adjustCredits(userId, delta) {
+  busy = true;
+  render();
+  try {
+    await api("/api/admin-credits.php", {
+      method: "POST",
+      body: JSON.stringify({ userId, delta }),
+    });
+    setMessage(delta > 0 ? `+${delta} kreditov.` : `${delta} kreditov.`);
+    await reload();
+  } catch (err) {
+    setMessage(err.message);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
 onReady(() => {
   bindSlots();
   consumeAuthQuery();
@@ -584,6 +757,22 @@ onReady(() => {
   els.saveBtn?.addEventListener("click", savePicks);
   els.lockBtn?.addEventListener("click", lockPicks);
   els.devLoginBtn?.addEventListener("click", devLogin);
+  els.sugOverallForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitSuggestion("overall", els.sugOverallText, $("sug-overall-btn"));
+  });
+  els.sugContestForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitSuggestion("contest", els.sugContestText, $("sug-contest-btn"));
+  });
+  els.adminOddsForm?.addEventListener("submit", saveOdds);
+  els.adminUsers?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-delta]");
+    if (!btn) return;
+    const wrap = btn.closest("[data-uid]");
+    if (!wrap) return;
+    adjustCredits(wrap.getAttribute("data-uid"), Number(btn.getAttribute("data-delta")));
+  });
   els.googleLoginBtn?.addEventListener("click", (e) => {
     if (els.googleLoginBtn.classList.contains("is-disabled")) {
       e.preventDefault();

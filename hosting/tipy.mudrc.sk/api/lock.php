@@ -45,9 +45,33 @@ try {
       $occupied = $validated["occupied"] ?? [];
       throw new RuntimeException($validated["error"] ?? "Tipy sa nedajú zamknúť.");
     }
+
+    $stake = (int) ($store["contest"]["lockStake"] ?? tipy_default_lock_stake());
+    if ($stake < 1) {
+      $stake = tipy_default_lock_stake();
+    }
+    $uIdx = tipy_find_user_index($store, $session["userId"]);
+    if ($uIdx === null) {
+      throw new RuntimeException("Používateľ neexistuje.");
+    }
+    $credits = tipy_user_credits($store["users"][$uIdx]);
+    if ($credits < $stake) {
+      throw new RuntimeException("Málo kreditov (potrebuješ {$stake}, máš {$credits}).");
+    }
+    $store["users"][$uIdx]["credits"] = $credits - $stake;
+
+    $odds = tipy_normalize_odds($store["contest"]["odds"] ?? tipy_default_odds(), tipy_pick_count());
+    $picks = $validated["picks"];
+    foreach ($picks as $i => &$p) {
+      $p["odds"] = $odds[$i] ?? 2.0;
+    }
+    unset($p);
+
     $entry = $row;
     $entry["contestId"] = "contest-1";
-    $entry["picks"] = $validated["picks"];
+    $entry["picks"] = $picks;
+    $entry["odds"] = $odds;
+    $entry["stake"] = $stake;
     $entry["locked"] = true;
     $entry["lockedAt"] = gmdate("c");
     $entry["updatedAt"] = gmdate("c");
