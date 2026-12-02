@@ -243,27 +243,28 @@ export default function TipyApp({
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(ellipse 80% 50% at 20% -10%, rgba(240,200,0,0.35), transparent 55%), radial-gradient(ellipse 60% 40% at 100% 0%, rgba(224,88,0,0.18), transparent 50%), linear-gradient(180deg, var(--warm) 0%, var(--bg) 45%, var(--bg) 100%)",
+            "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(240,200,0,0.35), transparent 55%), radial-gradient(ellipse 50% 35% at 50% 0%, rgba(224,88,0,0.14), transparent 50%), linear-gradient(180deg, var(--warm) 0%, var(--bg) 42%, var(--bg) 100%)",
         }}
       />
 
-      <header className="mx-auto max-w-4xl px-4 pt-10 pb-6 sm:pt-14 text-center sm:text-left">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-orange-readable">
-          tipy.mudrc.sk · local prototype
-        </p>
-        <h1 className="font-display text-6xl sm:text-7xl md:text-8xl text-brand-text tracking-wide uppercase leading-[0.9] mt-2">
-          Tipovačka
-        </h1>
-        <p className="mt-4 max-w-xl text-brand-muted text-base sm:text-lg">
-          Tipni, ktorá celebrita odíde prvá. Presne 3 tipy, potom zámok. Výhra:{" "}
-          <strong className="text-brand-text">fľaša ginu</strong>.
-        </p>
-      </header>
+      <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 pt-10 pb-16 sm:pt-14 flex flex-col items-center text-center">
+        <header className="max-w-lg">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-orange-readable">
+            tipy.mudrc.sk · local prototype
+          </p>
+          <h1 className="font-display text-6xl sm:text-7xl md:text-8xl text-brand-text tracking-wide uppercase leading-[0.9] mt-2">
+            Tipovačka
+          </h1>
+          <p className="mt-4 text-brand-muted text-base sm:text-lg">
+            Tipni, ktorá celebrita odíde prvá. Presne 3 tipy, potom zámok. Výhra:{" "}
+            <strong className="text-brand-text">fľaša ginu</strong>.
+          </p>
+        </header>
 
-      <div className="mx-auto max-w-4xl px-4 pb-16 space-y-10">
+        <div className="w-full mt-8 space-y-8 flex flex-col items-center">
         {message ? (
           <p
-            className="rounded-xl border border-brand-tint-border bg-brand-tint px-4 py-3 text-sm text-brand-text"
+            className="w-full max-w-md rounded-xl border border-brand-tint-border bg-brand-tint px-4 py-3 text-sm text-brand-text"
             role="status"
           >
             {message}
@@ -271,11 +272,11 @@ export default function TipyApp({
         ) : null}
 
         {settled ? (
-          <section className="rounded-2xl border border-brand-border bg-brand-card px-5 py-6 shadow-sm">
+          <section className="w-full max-w-md rounded-2xl border border-brand-border bg-brand-card px-5 py-6">
             <p className="text-xs font-semibold uppercase tracking-wider text-brand-orange-readable">
               Súťaž uzavretá
             </p>
-            <h2 className="font-display text-4xl uppercase mt-1 text-brand-text">
+            <h2 className="font-display text-3xl sm:text-4xl uppercase mt-1 text-brand-text">
               Gin putuje k: {winnerNames}
             </h2>
             <p className="mt-2 text-brand-muted">
@@ -285,16 +286,16 @@ export default function TipyApp({
         ) : null}
 
         {!state?.me ? (
-          <section className="space-y-6 max-w-md">
-            <div className="rounded-2xl border border-brand-border bg-brand-card px-5 py-5">
+          <section className="w-full max-w-md space-y-4">
+            <div className="rounded-2xl border border-brand-border bg-brand-card px-5 py-5 text-center">
               <p className="text-xs font-semibold uppercase tracking-wider text-brand-orange-readable">
                 Registrácia povinná
               </p>
-              <h2 className="font-display text-4xl uppercase mt-1 text-brand-text">Musíš sa zaregistrovať</h2>
+              <h2 className="font-display text-3xl sm:text-4xl uppercase mt-1 text-brand-text">Musíš sa zaregistrovať</h2>
               <p className="text-sm text-brand-muted mt-2 mb-4">
                 Bez účtu tipovačku neuvidíš. Meno, e-mail a heslo — hneď ťa prihlásime.
               </p>
-              <form onSubmit={register} className="space-y-3">
+              <form onSubmit={register} className="space-y-3 text-left max-w-xs mx-auto">
                 <label className="block text-sm text-brand-muted">
                   Meno
                   <input className={inputClass} value={regName} onChange={(e) => setRegName(e.target.value)} required autoComplete="nickname" />
@@ -307,16 +308,16 @@ export default function TipyApp({
                   Heslo
                   <input type="password" className={inputClass} value={regPassword} onChange={(e) => setRegPassword(e.target.value)} required autoComplete="new-password" />
                 </label>
-                <button type="submit" className="btn-primary" disabled={busy}>
+                <button type="submit" className="btn-primary w-full sm:w-auto" disabled={busy}>
                   Registrovať
                 </button>
               </form>
             </div>
 
-            <div className="rounded-2xl border border-brand-border bg-brand-card px-5 py-5">
-              <h2 className="font-display text-3xl uppercase text-brand-text">Už máš účet?</h2>
+            <div className="rounded-2xl border border-brand-border bg-brand-card px-5 py-5 text-center">
+              <h2 className="font-display text-2xl sm:text-3xl uppercase text-brand-text">Už máš účet?</h2>
               <p className="text-sm text-brand-muted mt-1 mb-4">Prihlás sa e-mailom a heslom.</p>
-              <form onSubmit={login} className="space-y-3">
+              <form onSubmit={login} className="space-y-3 text-left max-w-xs mx-auto">
                 <label className="block text-sm text-brand-muted">
                   E-mail
                   <input type="email" className={inputClass} value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} required autoComplete="email" />
@@ -325,7 +326,7 @@ export default function TipyApp({
                   Heslo
                   <input type="password" className={inputClass} value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} required autoComplete="current-password" />
                 </label>
-                <button type="submit" className="btn-outline" disabled={busy}>
+                <button type="submit" className="btn-outline w-full sm:w-auto" disabled={busy}>
                   Prihlásiť sa
                 </button>
               </form>
@@ -333,12 +334,12 @@ export default function TipyApp({
           </section>
         ) : (
           <>
-            <section className="flex flex-wrap items-center gap-3 justify-between">
-              <div className="flex items-center gap-3">
+            <section className="w-full flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row items-center gap-3">
                 <div className="h-10 w-10 rounded-full bg-brand-orange text-brand-btn-fg flex items-center justify-center font-bold">
                   {state.me.name.slice(0, 1).toUpperCase()}
                 </div>
-                <div>
+                <div className="sm:text-left">
                   <div className="font-semibold text-brand-text">{state.me.name}</div>
                   <div className="text-sm text-brand-muted">{state.me.email}</div>
                 </div>
@@ -348,16 +349,16 @@ export default function TipyApp({
               </button>
             </section>
 
-            <section className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
+            <section className="w-full space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div className="sm:text-left">
                   <h2 className="font-display text-4xl uppercase text-brand-text">Súťaže a tipy</h2>
                   <p className="text-sm text-brand-muted mt-1">
                     Vybrané {selected.length}/{TIPY_PICK_COUNT}
                     {locked ? " · zamknuté" : " · odomknuté"}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 justify-center sm:justify-end">
                   <button
                     type="button"
                     className="btn-outline text-sm px-4 py-2"
@@ -444,7 +445,7 @@ export default function TipyApp({
               </ul>
             </section>
 
-            <section className="space-y-3">
+            <section className="w-full space-y-3">
               <h2 className="font-display text-4xl uppercase text-brand-text">Partia</h2>
               <p className="text-sm text-brand-muted">
                 Zamknuté tipy sú viditeľné medzi kamarátmi. Pred zámkom sa tipy nezverejňujú.
@@ -452,7 +453,7 @@ export default function TipyApp({
               {!state.board.length ? (
                 <p className="text-brand-muted text-sm">Zatiaľ nikto netipol.</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-2 text-left">
                   {state.board.map((row) => (
                     <li
                       key={row.userId}
@@ -478,11 +479,12 @@ export default function TipyApp({
           </>
         )}
 
-        <p className="text-xs text-brand-muted pt-4 border-t border-brand-border">
+        <p className="w-full max-w-lg text-xs text-brand-muted pt-4 border-t border-brand-border">
           Produkcia: HostCreators PHP v <code className="text-brand-text">hosting/tipy.mudrc.sk</code>{" "}
           (DNS A → 193.163.77.169). Local path:{" "}
           <code className="text-brand-text">{basePath || "/"}</code>.
         </p>
+        </div>
       </div>
     </div>
   );

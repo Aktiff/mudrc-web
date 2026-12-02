@@ -132,7 +132,7 @@ function render() {
 
   els.board.innerHTML = "";
   if (!(state.board || []).length) {
-    els.board.innerHTML = `<p class="muted">Zatiaľ nikto netipol.</p>`;
+      els.board.innerHTML = `<p class="muted" style="text-align:center">Zatiaľ nikto netipol.</p>`;
   } else {
     for (const row of state.board) {
       const item = document.createElement("div");
