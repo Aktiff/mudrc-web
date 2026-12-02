@@ -320,6 +320,7 @@ function updateActions() {
 
 function renderSuggestions() {
   const rows = state?.suggestions || [];
+  const meId = state?.me?.userId || "";
   const contest = rows.filter((s) => s.scope === "new_contest" || s.scope === "contest");
   const overall = rows.filter((s) => s.scope !== "new_contest" && s.scope !== "contest");
   const paint = (el, list) => {
@@ -331,13 +332,21 @@ function renderSuggestions() {
     el.innerHTML = list
       .slice()
       .reverse()
-      .map(
-        (s) => `<article class="sug-item">
-        <div><strong>${escapeHtml(s.authorName || "Tipér")}</strong>
-          <span class="muted"> · ${escapeHtml((s.createdAt || "").slice(0, 10))}</span></div>
-        <p>${escapeHtml(s.text)}</p>
-      </article>`
-      )
+      .map((s) => {
+        const mine = meId && s.userId === meId;
+        const actions = mine
+          ? `<div class="sug-actions">
+              <button type="button" class="linkish" data-sug-edit="${escapeHtml(s.id)}">Upraviť</button>
+              <button type="button" class="linkish" data-sug-del="${escapeHtml(s.id)}">Zmazať</button>
+            </div>`
+          : "";
+        return `<article class="sug-item" data-sug-id="${escapeHtml(s.id)}">
+        <div class="sug-head"><strong>${escapeHtml(s.authorName || "Tipér")}</strong>
+          <span class="muted"> · ${escapeHtml((s.createdAt || "").slice(0, 10))}</span>
+          ${actions}</div>
+        <p class="sug-text">${escapeHtml(s.text)}</p>
+      </article>`;
+      })
       .join("");
   };
   paint(els.sugOverallList, overall);
@@ -707,6 +716,79 @@ async function submitSuggestion(scope, textEl, btn) {
   }
 }
 
+function beginEditSuggestion(id) {
+  const article = document.querySelector(`.sug-item[data-sug-id="${CSS.escape(id)}"]`);
+  if (!article || article.querySelector(".sug-edit-form")) return;
+  const p = article.querySelector(".sug-text");
+  const current = p?.textContent || "";
+  const form = document.createElement("form");
+  form.className = "sug-edit-form";
+  form.innerHTML = `<textarea rows="3" maxlength="1000" required></textarea>
+    <div class="sug-edit-actions">
+      <button type="submit" class="btn btn-outline btn-sm">Uložiť</button>
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Zrušiť</button>
+    </div>`;
+  const ta = form.querySelector("textarea");
+  ta.value = current;
+  if (p) p.hidden = true;
+  article.appendChild(form);
+  ta.focus();
+  form.querySelector("[data-cancel]")?.addEventListener("click", () => {
+    form.remove();
+    if (p) p.hidden = false;
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = ta.value.trim();
+    if (!text) return;
+    busy = true;
+    try {
+      await api("/api/suggestions.php", {
+        method: "PUT",
+        body: JSON.stringify({ id, text }),
+      });
+      setMessage("Návrh upravený.");
+      await reload();
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      busy = false;
+      render();
+    }
+  });
+}
+
+async function deleteSuggestion(id) {
+  if (!confirm("Naozaj zmazať tento návrh?")) return;
+  busy = true;
+  render();
+  try {
+    await api("/api/suggestions.php", {
+      method: "DELETE",
+      body: JSON.stringify({ id }),
+    });
+    setMessage("Návrh zmazaný.");
+    await reload();
+  } catch (err) {
+    setMessage(err.message);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+function onSugListClick(e) {
+  const editBtn = e.target.closest("[data-sug-edit]");
+  if (editBtn) {
+    beginEditSuggestion(editBtn.getAttribute("data-sug-edit"));
+    return;
+  }
+  const delBtn = e.target.closest("[data-sug-del]");
+  if (delBtn) {
+    deleteSuggestion(delBtn.getAttribute("data-sug-del"));
+  }
+}
+
 async function saveOdds(e) {
   e.preventDefault();
   const odds = [0, 1, 2].map((i) => Number($("odds-" + i)?.value));
@@ -764,6 +846,8 @@ onReady(() => {
     e.preventDefault();
     submitSuggestion("new_contest", els.sugContestText, $("sug-contest-btn"));
   });
+  els.sugOverallList?.addEventListener("click", onSugListClick);
+  els.sugContestList?.addEventListener("click", onSugListClick);
   els.adminOddsForm?.addEventListener("submit", saveOdds);
   els.adminUsers?.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-delta]");

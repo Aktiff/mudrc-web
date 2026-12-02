@@ -14,51 +14,115 @@ if ($method === "GET") {
   tipy_json(["ok" => true, "suggestions" => $store["suggestions"] ?? []]);
 }
 
-if ($method !== "POST") {
-  tipy_json(["error" => "POST or GET"], 405);
-}
-
 $body = tipy_read_json_body();
-$text = trim((string) ($body["text"] ?? ""));
-// overall = tipovačka improvements; new_contest = ideas for future contests
-$rawScope = (string) ($body["scope"] ?? "overall");
-if ($rawScope === "new_contest" || $rawScope === "contest") {
-  $scope = "new_contest";
-} else {
-  $scope = "overall";
-}
-$contestId = null;
 
-if ($text === "") {
-  tipy_json(["error" => "Napíš návrh."], 400);
-}
-if (function_exists("mb_strlen") ? mb_strlen($text) > 1000 : strlen($text) > 1000) {
-  tipy_json(["error" => "Návrh je príliš dlhý (max 1000)."], 400);
-}
+$normalizeScope = static function (string $raw): string {
+  if ($raw === "new_contest" || $raw === "contest") {
+    return "new_contest";
+  }
+  return "overall";
+};
 
-$saved = null;
+$validateText = static function (string $text): void {
+  if ($text === "") {
+    throw new RuntimeException("Napíš návrh.");
+  }
+  $len = function_exists("mb_strlen") ? mb_strlen($text) : strlen($text);
+  if ($len > 1000) {
+    throw new RuntimeException("Návrh je príliš dlhý (max 1000).");
+  }
+};
+
 try {
-  tipy_with_store_lock(static function (array $store) use ($session, $text, $scope, $contestId, &$saved) {
-    if (!isset($store["suggestions"]) || !is_array($store["suggestions"])) {
-      $store["suggestions"] = [];
+  if ($method === "POST") {
+    $text = trim((string) ($body["text"] ?? ""));
+    $scope = $normalizeScope((string) ($body["scope"] ?? "overall"));
+    $validateText($text);
+    $saved = null;
+    tipy_with_store_lock(static function (array $store) use ($session, $text, $scope, &$saved) {
+      if (!isset($store["suggestions"]) || !is_array($store["suggestions"])) {
+        $store["suggestions"] = [];
+      }
+      $saved = [
+        "id" => bin2hex(random_bytes(8)),
+        "userId" => $session["userId"],
+        "authorName" => $session["name"] ?: "Tipér",
+        "scope" => $scope,
+        "contestId" => null,
+        "text" => $text,
+        "createdAt" => gmdate("c"),
+        "updatedAt" => null,
+      ];
+      $store["suggestions"][] = $saved;
+      if (count($store["suggestions"]) > 200) {
+        $store["suggestions"] = array_slice($store["suggestions"], -200);
+      }
+      return $store;
+    });
+    tipy_json(["ok" => true, "suggestion" => $saved]);
+  }
+
+  if ($method === "PUT" || $method === "PATCH") {
+    $id = trim((string) ($body["id"] ?? ""));
+    $text = trim((string) ($body["text"] ?? ""));
+    if ($id === "") {
+      tipy_json(["error" => "Chýba id návrhu."], 400);
     }
-    $saved = [
-      "id" => bin2hex(random_bytes(8)),
-      "userId" => $session["userId"],
-      "authorName" => $session["name"] ?: "Tipér",
-      "scope" => $scope,
-      "contestId" => $contestId,
-      "text" => $text,
-      "createdAt" => gmdate("c"),
-    ];
-    $store["suggestions"][] = $saved;
-    // Cap history
-    if (count($store["suggestions"]) > 200) {
-      $store["suggestions"] = array_slice($store["suggestions"], -200);
+    $validateText($text);
+    $saved = null;
+    tipy_with_store_lock(static function (array $store) use ($session, $id, $text, &$saved) {
+      $found = false;
+      foreach ($store["suggestions"] as &$s) {
+        if (($s["id"] ?? "") !== $id) {
+          continue;
+        }
+        if (($s["userId"] ?? "") !== $session["userId"]) {
+          throw new RuntimeException("Môžeš upraviť len vlastný návrh.");
+        }
+        $s["text"] = $text;
+        $s["authorName"] = $session["name"] ?: ($s["authorName"] ?? "Tipér");
+        $s["updatedAt"] = gmdate("c");
+        $saved = $s;
+        $found = true;
+        break;
+      }
+      unset($s);
+      if (!$found) {
+        throw new RuntimeException("Návrh neexistuje.");
+      }
+      return $store;
+    });
+    tipy_json(["ok" => true, "suggestion" => $saved]);
+  }
+
+  if ($method === "DELETE") {
+    $id = trim((string) ($body["id"] ?? ($_GET["id"] ?? "")));
+    if ($id === "") {
+      tipy_json(["error" => "Chýba id návrhu."], 400);
     }
-    return $store;
-  });
-  tipy_json(["ok" => true, "suggestion" => $saved]);
+    tipy_with_store_lock(static function (array $store) use ($session, $id) {
+      $next = [];
+      $found = false;
+      foreach ($store["suggestions"] ?? [] as $s) {
+        if (($s["id"] ?? "") !== $id) {
+          $next[] = $s;
+          continue;
+        }
+        $found = true;
+        if (($s["userId"] ?? "") !== $session["userId"]) {
+          throw new RuntimeException("Môžeš zmazať len vlastný návrh.");
+        }
+      }
+      if (!$found) {
+        throw new RuntimeException("Návrh neexistuje.");
+      }
+      $store["suggestions"] = $next;
+      return $store;
+    });
+    tipy_json(["ok" => true, "deleted" => $id]);
+  }
+
+  tipy_json(["error" => "GET, POST, PUT alebo DELETE"], 405);
 } catch (Throwable $e) {
   tipy_json(["error" => $e->getMessage()], 400);
 }

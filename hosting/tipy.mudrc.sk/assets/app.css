@@ -683,10 +683,55 @@ input {
   padding-top: .55rem;
 }
 
-.sug-item p {
+.sug-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .5rem;
+}
+
+.sug-actions {
+  margin-left: auto;
+  display: flex;
+  gap: .65rem;
+}
+
+.sug-actions .linkish {
+  margin-top: 0;
+  font-size: .8rem;
+}
+
+.sug-item p,
+.sug-text {
   margin: .25rem 0 0;
   font-size: .9rem;
   line-height: 1.4;
+}
+
+.sug-edit-form {
+  display: grid;
+  gap: .45rem;
+  margin-top: .45rem;
+}
+
+.sug-edit-form textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  padding: .7rem .8rem;
+  font: inherit;
+  resize: vertical;
+  min-height: 4rem;
+  background: var(--card);
+}
+
+.sug-edit-actions {
+  display: flex;
+  gap: .4rem;
+}
+
+.sug-edit-actions .btn {
+  width: auto;
 }
 
 .admin-odds-form {

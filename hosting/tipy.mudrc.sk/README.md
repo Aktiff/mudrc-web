@@ -39,7 +39,8 @@ Redirect URI (presne): `https://tipy.mudrc.sk/api/auth-callback.php`
 
 ## Návrhy
 
-Prihlásený accordion **Návrhy**: (1) celkové zlepšenia tipovačky, (2) nápady na **nové súťaže** → `POST /api/suggestions.php` (`scope`: `overall` | `new_contest`).
+Prihlásený accordion **Návrhy**: (1) celkové zlepšenia tipovačky, (2) nápady na **nové súťaže**.
+Každý môže **upraviť/zmazať** len svoje → `POST|PUT|DELETE /api/suggestions.php`.
 
 ## FTP deploy (opatrne so store)
 
