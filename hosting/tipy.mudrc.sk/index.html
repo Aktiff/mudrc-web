@@ -5,21 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tipovačka · tipy.mudrc.sk</title>
   <meta name="robots" content="noindex,nofollow" />
-  <meta name="description" content="Ktorá celebrita umrie prvá? Tipni 3 mená. Výhra: fľaša ginu." />
+  <meta name="description" content="Tipovačka — tipni celebrity. Výhra: fľaša ginu." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/app.css?v=8" />
+  <link rel="stylesheet" href="/assets/app.css?v=9" />
 </head>
 <body>
   <div class="wrap">
     <header class="site-header">
-      <p class="eyebrow">tipy.mudrc.sk</p>
       <h1>Tipovačka</h1>
-      <p class="lead">
-        Tipni, ktorá celebrita odíde prvá. Presne 3 tipy z Wikidata, potom zámok. Výhra:
-        <strong>fľaša ginu</strong>.
-      </p>
     </header>
 
     <p id="message" class="msg" hidden></p>
@@ -75,52 +70,66 @@
     </section>
 
     <div id="app-main" hidden>
-      <section id="contest-section" class="section">
-        <div class="section-head">
-          <div>
-            <p class="eyebrow">Súťaž #1</p>
-            <h2 id="contest-title">Ktorá celebrita umrie prvá?</h2>
-            <p id="picks-hint" class="muted">Vyber 3 celebrity.</p>
-          </div>
-          <div class="actions">
-            <button type="button" class="btn btn-outline" id="save-btn">Uložiť</button>
-            <button type="button" class="btn btn-primary" id="lock-btn">Zamknúť tipy</button>
-          </div>
-        </div>
+      <div class="contests" id="contests">
+        <details class="contest-acc" id="contest-1" open>
+          <summary class="contest-summary">
+            <span class="contest-summary-main">
+              <span class="contest-num">Súťaž #1</span>
+              <span class="contest-title" id="contest-title">Ktorá celebrita umrie prvá?</span>
+            </span>
+            <span class="contest-prize">
+              Cena: <strong id="contest-prize">fľaša ginu</strong>
+            </span>
+          </summary>
 
-        <div id="pick-fields" class="pick-fields">
-          <div class="ac-field" data-slot="0">
-            <label for="tip-0">Tip 1</label>
-            <input id="tip-0" class="ac-input" type="text" autocomplete="off" spellcheck="false"
-              placeholder="Začni písať meno celebrity…" />
-            <div id="tip-0-meta" class="ac-meta muted" hidden></div>
-            <ul id="tip-0-list" class="ac-list" hidden></ul>
-          </div>
-          <div class="ac-field" data-slot="1">
-            <label for="tip-1">Tip 2</label>
-            <input id="tip-1" class="ac-input" type="text" autocomplete="off" spellcheck="false"
-              placeholder="Začni písať meno celebrity…" />
-            <div id="tip-1-meta" class="ac-meta muted" hidden></div>
-            <ul id="tip-1-list" class="ac-list" hidden></ul>
-          </div>
-          <div class="ac-field" data-slot="2">
-            <label for="tip-2">Tip 3</label>
-            <input id="tip-2" class="ac-input" type="text" autocomplete="off" spellcheck="false"
-              placeholder="Začni písať meno celebrity…" />
-            <div id="tip-2-meta" class="ac-meta muted" hidden></div>
-            <ul id="tip-2-list" class="ac-list" hidden></ul>
-          </div>
-        </div>
-        <p class="muted filter-note">
-          Len žijúce osoby bez potvrdenej smrteľnej choroby
-        </p>
-      </section>
+          <div class="contest-body">
+            <div class="contest-toolbar">
+              <p id="picks-hint" class="muted">Vyber 3 celebrity.</p>
+              <div class="actions">
+                <button type="button" class="btn btn-outline" id="save-btn">Uložiť</button>
+                <button type="button" class="btn btn-primary" id="lock-btn">Zamknúť tipy</button>
+              </div>
+            </div>
 
-      <section class="section">
-        <h2>Partia</h2>
-        <p class="muted">Po zamknutí tipov vidíš tipy všetkých. Pred zámkom sú cudzie tipy skryté.</p>
-        <div id="board" class="board"></div>
-      </section>
+            <div class="contest-grid">
+              <div class="contest-col">
+                <div id="pick-fields" class="pick-fields">
+                  <div class="ac-field" data-slot="0">
+                    <label for="tip-0">Tip 1</label>
+                    <input id="tip-0" class="ac-input" type="text" autocomplete="off" spellcheck="false"
+                      placeholder="Začni písať meno celebrity…" />
+                    <div id="tip-0-meta" class="ac-meta muted" hidden></div>
+                    <ul id="tip-0-list" class="ac-list" hidden></ul>
+                  </div>
+                  <div class="ac-field" data-slot="1">
+                    <label for="tip-1">Tip 2</label>
+                    <input id="tip-1" class="ac-input" type="text" autocomplete="off" spellcheck="false"
+                      placeholder="Začni písať meno celebrity…" />
+                    <div id="tip-1-meta" class="ac-meta muted" hidden></div>
+                    <ul id="tip-1-list" class="ac-list" hidden></ul>
+                  </div>
+                  <div class="ac-field" data-slot="2">
+                    <label for="tip-2">Tip 3</label>
+                    <input id="tip-2" class="ac-input" type="text" autocomplete="off" spellcheck="false"
+                      placeholder="Začni písať meno celebrity…" />
+                    <div id="tip-2-meta" class="ac-meta muted" hidden></div>
+                    <ul id="tip-2-list" class="ac-list" hidden></ul>
+                  </div>
+                </div>
+                <p class="muted filter-note">
+                  Len žijúce osoby bez potvrdenej smrteľnej choroby
+                </p>
+              </div>
+
+              <div class="contest-col">
+                <h3 class="board-heading">Partia</h3>
+                <p class="muted board-lead">Po zamknutí tipov vidíš tipy všetkých. Pred zámkom sú cudzie tipy skryté.</p>
+                <div id="board" class="board"></div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
     </div>
 
     <div id="logout-wrap" class="logout-wrap" hidden>
@@ -128,10 +137,9 @@
     </div>
 
     <p class="foot">
-      Hosting: HostCreators (A tipy.mudrc.sk → 193.163.77.169). Návrhy mien a sledovanie úmrtí: Wikipedia / Wikidata.
-      E-mail: smtp.hostcreators.sk:465.
+      Hosting: HostCreators · Wikipedia / Wikidata · smtp.hostcreators.sk
     </p>
   </div>
-  <script src="/assets/app.js?v=8" defer></script>
+  <script src="/assets/app.js?v=9" defer></script>
 </body>
 </html>

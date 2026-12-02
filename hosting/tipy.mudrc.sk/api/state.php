@@ -63,6 +63,7 @@ $contest = $store["contest"];
 $contestOut = [
   "id" => $contest["id"] ?? "contest-1",
   "title" => $contest["title"] ?? "Ktorá celebrita umrie prvá?",
+  "prize" => $contest["prize"] ?? "fľaša ginu",
   "status" => $contest["status"] ?? "open",
   "pickCount" => tipy_pick_count(),
   "winnerWikidataId" => $contest["winnerWikidataId"] ?? null,

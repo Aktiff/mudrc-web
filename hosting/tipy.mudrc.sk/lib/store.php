@@ -10,6 +10,7 @@ function tipy_default_contest(): array {
   return [
     "id" => "contest-1",
     "title" => "Ktorá celebrita umrie prvá?",
+    "prize" => "fľaša ginu",
     "status" => "open",
     "pickCount" => 3,
     "winnerWikidataId" => null,
@@ -36,6 +37,9 @@ function tipy_normalize_store(?array $data): array {
   $contestIn = is_array($store["contest"] ?? null) ? $store["contest"] : [];
   $contest = array_merge(tipy_default_contest(), $contestIn);
   $contest["title"] = "Ktorá celebrita umrie prvá?";
+  $contest["prize"] = trim((string) ($contest["prize"] ?? "")) !== ""
+    ? (string) $contest["prize"]
+    : "fľaša ginu";
   $contest["id"] = "contest-1";
   // Only keep settled if explicit; repair runs in tipy_settle_if_needed.
   $contest["status"] = ($contest["status"] ?? "") === "settled" ? "settled" : "open";

@@ -39,6 +39,7 @@ const els = {
   loginPassword: $("login-password"),
   loginBtn: $("login-btn"),
   contestTitle: $("contest-title"),
+  contestPrize: $("contest-prize"),
   picksHint: $("picks-hint"),
   saveBtn: $("save-btn"),
   lockBtn: $("lock-btn"),
@@ -349,6 +350,7 @@ function render() {
   const settled = state.contest?.status === "settled";
 
   setText(els.contestTitle, state.contest?.title || "Ktorá celebrita umrie prvá?");
+  setText(els.contestPrize, state.contest?.prize || "fľaša ginu");
 
   if (settled) {
     const winners =
