@@ -64,7 +64,7 @@ function tipy_http_get_json(string $url, array $headers = []): array {
       CURLOPT_HTTPHEADER => $headerLines,
       CURLOPT_RETURNTRANSFER => true,
       CURLOPT_TIMEOUT => 30,
-      CURLOPT_USERAGENT => "mudrc-tipy/0.1 (tipy.mudrc.sk)",
+      CURLOPT_USERAGENT => "mudrc-tipy/0.2 (https://tipy.mudrc.sk; tipy@mudrc.sk)",
     ]);
     $raw = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

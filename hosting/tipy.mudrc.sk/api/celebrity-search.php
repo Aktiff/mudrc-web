@@ -20,7 +20,7 @@ try {
   tipy_json([
     "q" => $q,
     "results" => $results,
-    "note" => "Living humans only; illness filter is best-effort (Wikidata P1050 + keywords).",
+    "note" => "Wikipedia OpenSearch + Wikidata; living humans with age; soft P1050 illness filter.",
   ]);
 } catch (Throwable $e) {
   tipy_json(["error" => "Vyhľadávanie zlyhalo: " . $e->getMessage(), "results" => []], 502);
