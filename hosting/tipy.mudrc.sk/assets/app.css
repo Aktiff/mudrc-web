@@ -121,6 +121,12 @@ h1 {
 
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn-primary { background: var(--accent); color: var(--btn-fg); }
+.btn.is-disabled,
+.btn[aria-disabled="true"] {
+  opacity: .55;
+  pointer-events: none;
+  cursor: not-allowed;
+}
 .btn-outline { background: transparent; border-color: var(--border); color: var(--muted); }
 
 @media (min-width: 480px) {
@@ -392,17 +398,34 @@ input {
   font-size: clamp(1.5rem, 5.5vw, 1.85rem);
 }
 
-.auth-form {
-  display: grid;
-  gap: .85rem;
-  width: 100%;
-  max-width: 22rem;
-  margin: 0 auto;
+.auth-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
 }
 
-.auth-form .btn {
-  justify-self: center;
-  margin-top: .35rem;
+.auth-actions .btn {
+  width: auto;
+  min-width: 14rem;
+}
+
+.auth-note {
+  margin: .75rem auto 0;
+  max-width: 26rem;
+  color: #a33;
+}
+
+.dev-box {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: .65rem;
+  max-width: 22rem;
+  margin-left: auto;
+  margin-right: auto;
+  text-align: left;
+}
+
+.dev-box .btn {
   width: 100%;
 }
 

@@ -6,4 +6,5 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
   tipy_json(["error" => "POST only"], 405);
 }
 tipy_clear_cookie(TIPY_SESSION_COOKIE);
+tipy_clear_cookie(TIPY_OAUTH_STATE_COOKIE);
 tipy_json(["ok" => true]);

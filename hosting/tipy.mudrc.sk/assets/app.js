@@ -29,15 +29,12 @@ const els = {
   nickCancel: $("nick-cancel"),
   logoutWrap: $("logout-wrap"),
   logoutBtn: $("logout-btn"),
-  registerForm: $("register-form"),
-  loginForm: $("login-form"),
-  regName: $("reg-name"),
-  regEmail: $("reg-email"),
-  regPassword: $("reg-password"),
-  registerBtn: $("register-btn"),
-  loginEmail: $("login-email"),
-  loginPassword: $("login-password"),
-  loginBtn: $("login-btn"),
+  authNote: $("auth-note"),
+  googleLoginBtn: $("google-login-btn"),
+  devBox: $("dev-box"),
+  devName: $("dev-name"),
+  devEmail: $("dev-email"),
+  devLoginBtn: $("dev-login-btn"),
   contestTitle: $("contest-title"),
   contestPrize: $("contest-prize"),
   picksHint: $("picks-hint"),
@@ -367,6 +364,26 @@ function render() {
 
   if (!me || !me.userId) {
     showLoggedOutChrome();
+    const auth = state.auth || {};
+    const googleOk = !!auth.googleConfigured;
+    if (els.googleLoginBtn) {
+      els.googleLoginBtn.hidden = !googleOk && !auth.allowDevLogin;
+      if (!googleOk) {
+        els.googleLoginBtn.removeAttribute("href");
+        els.googleLoginBtn.classList.add("is-disabled");
+        els.googleLoginBtn.setAttribute("aria-disabled", "true");
+      }
+    }
+    if (els.authNote) {
+      if (!googleOk) {
+        els.authNote.hidden = false;
+        els.authNote.textContent =
+          "Google OAuth nie je nastavené (tipy-config.php). Bez Google je tipovačka nedostupná.";
+      } else if (!els.authNote.dataset.fromQuery) {
+        els.authNote.hidden = true;
+      }
+    }
+    setHidden(els.devBox, !auth.allowDevLogin);
   } else {
     showLoggedInChrome(me);
     if (els.nickInput) {
@@ -499,29 +516,23 @@ async function logout() {
   await reload();
 }
 
-async function register(e) {
-  e.preventDefault();
+async function devLogin() {
   busy = true;
-  if (els.registerBtn) els.registerBtn.disabled = true;
+  render();
   try {
-    const data = await api("/api/auth-register.php", {
+    const data = await api("/api/auth-dev-login.php", {
       method: "POST",
       body: JSON.stringify({
-        name: els.regName.value,
-        email: els.regEmail.value,
-        password: els.regPassword.value,
+        name: els.devName?.value || "Dev Tipér",
+        email: els.devEmail?.value || "dev@tipy.local",
       }),
     });
-    if (els.regPassword) els.regPassword.value = "";
-    if (data.created) {
-      setMessage("Účet vytvorený — si prihlásený. Tipuj!");
-    } else {
-      setMessage("Účet už existoval — prihlásený. Tipuj!");
-    }
+    setMessage("Dev login OK.");
     applyAuthMe(data.me || {
       userId: data.user?.id,
       email: data.user?.email,
       name: data.user?.name,
+      googleId: data.user?.googleId,
       entry: null,
     }, { forceOpenContest: true });
     await reload();
@@ -529,38 +540,29 @@ async function register(e) {
     setMessage(err.message);
   } finally {
     busy = false;
-    if (els.registerBtn) els.registerBtn.disabled = false;
     render();
   }
 }
 
-async function login(e) {
-  e.preventDefault();
-  busy = true;
-  if (els.loginBtn) els.loginBtn.disabled = true;
-  try {
-    const data = await api("/api/auth-login.php", {
-      method: "POST",
-      body: JSON.stringify({
-        email: els.loginEmail.value,
-        password: els.loginPassword.value,
-      }),
-    });
-    if (els.loginPassword) els.loginPassword.value = "";
-    setMessage(null);
-    applyAuthMe(data.me || {
-      userId: data.user?.id,
-      email: data.user?.email,
-      name: data.user?.name,
-      entry: null,
-    }, { forceOpenContest: true });
-    await reload();
-  } catch (err) {
-    setMessage(err.message);
-  } finally {
-    busy = false;
-    if (els.loginBtn) els.loginBtn.disabled = false;
-    render();
+function consumeAuthQuery() {
+  const params = new URLSearchParams(window.location.search);
+  const err = params.get("authError");
+  if (err) {
+    setMessage(err);
+    if (els.authNote) {
+      els.authNote.hidden = false;
+      els.authNote.textContent = err;
+      els.authNote.dataset.fromQuery = "1";
+    }
+  }
+  if (params.get("devLogin") === "1" && els.devBox) {
+    els.devBox.hidden = false;
+  }
+  if (err || params.has("devLogin")) {
+    params.delete("authError");
+    params.delete("devLogin");
+    const qs = params.toString();
+    window.history.replaceState({}, "", qs ? `/?${qs}` : "/");
   }
 }
 
@@ -574,13 +576,19 @@ function onReady(fn) {
 
 onReady(() => {
   bindSlots();
-  els.registerForm?.addEventListener("submit", register);
-  els.loginForm?.addEventListener("submit", login);
+  consumeAuthQuery();
   els.nickForm?.addEventListener("submit", saveNick);
   els.nickToggle?.addEventListener("click", () => setNickOpen(true));
   els.nickCancel?.addEventListener("click", () => setNickOpen(false));
   els.logoutBtn?.addEventListener("click", logout);
   els.saveBtn?.addEventListener("click", savePicks);
   els.lockBtn?.addEventListener("click", lockPicks);
+  els.devLoginBtn?.addEventListener("click", devLogin);
+  els.googleLoginBtn?.addEventListener("click", (e) => {
+    if (els.googleLoginBtn.classList.contains("is-disabled")) {
+      e.preventDefault();
+      setMessage("Google OAuth nie je nastavené v tipy-config.php.");
+    }
+  });
   reload().catch((e) => setMessage(e.message));
 });
