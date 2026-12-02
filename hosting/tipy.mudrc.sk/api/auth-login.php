@@ -7,17 +7,16 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") {
 }
 
 $body = tipy_read_json_body();
-$name = (string) ($body["name"] ?? "");
 $email = (string) ($body["email"] ?? "");
+$password = (string) ($body["password"] ?? "");
 
 try {
-  $user = tipy_upsert_user_by_name($name, $email);
-  $token = tipy_create_session_token([
-    "userId" => $user["id"],
+  $user = tipy_login_user($email, $password);
+  tipy_issue_session_for_user([
+    "id" => $user["id"],
     "email" => $user["email"],
     "name" => $user["name"],
   ]);
-  tipy_set_cookie(TIPY_SESSION_COOKIE, $token, TIPY_SESSION_MAX_AGE);
   tipy_json(["ok" => true, "user" => $user]);
 } catch (Throwable $e) {
   tipy_json(["error" => $e->getMessage()], 400);

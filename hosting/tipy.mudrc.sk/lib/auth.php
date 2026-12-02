@@ -17,7 +17,7 @@ function tipy_public_base(): string {
   return $base !== "" ? $base : "https://tipy.mudrc.sk";
 }
 
-/** Dev-only tools (simulate death). Login itself is always open. */
+/** Dev-only tools (simulate death). */
 function tipy_allow_dev_tools(): bool {
   $cfg = tipy_load_config();
   return !empty($cfg["allow_dev_tools"]) || !empty($cfg["allow_dev_login"]);
@@ -34,12 +34,37 @@ function tipy_normalize_name(string $name): string {
       return $lower;
     }
   }
-  // Last resort: ASCII-ish fold (hosting should have mbstring).
   return strtolower($name);
 }
 
 function tipy_valid_email(string $email): bool {
   return (bool) filter_var($email, FILTER_VALIDATE_EMAIL);
+}
+
+function tipy_hash_password(string $password): string {
+  $hash = password_hash($password, PASSWORD_DEFAULT);
+  if ($hash === false) {
+    throw new RuntimeException("Nepodarilo sa zahashovať heslo.");
+  }
+  return $hash;
+}
+
+function tipy_verify_password(string $password, string $hash): bool {
+  if ($hash === "") {
+    return false;
+  }
+  return password_verify($password, $hash);
+}
+
+/** Public user payload — never include passwordHash. */
+function tipy_public_user(array $user): array {
+  return [
+    "id" => (string) ($user["id"] ?? ""),
+    "name" => (string) ($user["name"] ?? ""),
+    "nameKey" => (string) ($user["nameKey"] ?? ""),
+    "email" => (string) ($user["email"] ?? ""),
+    "createdAt" => (string) ($user["createdAt"] ?? ""),
+  ];
 }
 
 function tipy_set_cookie(string $name, string $value, int $maxAge): void {
@@ -100,51 +125,92 @@ function tipy_current_session(): ?array {
   return tipy_verify_session_token($_COOKIE[TIPY_SESSION_COOKIE] ?? null);
 }
 
+function tipy_issue_session_for_user(array $user): void {
+  $token = tipy_create_session_token([
+    "userId" => $user["id"],
+    "email" => $user["email"],
+    "name" => $user["name"],
+  ]);
+  tipy_set_cookie(TIPY_SESSION_COOKIE, $token, TIPY_SESSION_MAX_AGE);
+}
+
 /**
- * Upsert by display name (primary identity). Email is stored but not verified.
+ * Register: unique by email. Creates account and caller issues session.
  */
-function tipy_upsert_user_by_name(string $name, string $email): array {
+function tipy_register_user(string $name, string $email, string $password): array {
   $name = trim(preg_replace('/\s+/u', " ", $name) ?? $name);
   $email = strtolower(trim($email));
-  $nameKey = tipy_normalize_name($name);
-  if ($name === "" || $nameKey === "") {
+  $password = (string) $password;
+
+  if ($name === "") {
     throw new RuntimeException("Zadaj meno.");
   }
   if (!tipy_valid_email($email)) {
     throw new RuntimeException("Zadaj platný e-mail.");
   }
+  if (strlen($password) < 1) {
+    throw new RuntimeException("Zadaj heslo.");
+  }
 
+  $nameKey = tipy_normalize_name($name);
+  $passwordHash = tipy_hash_password($password);
   $saved = null;
-  tipy_with_store_lock(static function (array $store) use ($name, $email, $nameKey, &$saved) {
-    foreach ($store["users"] as &$u) {
-      $existingKey = (string) ($u["nameKey"] ?? tipy_normalize_name((string) ($u["name"] ?? "")));
-      if ($existingKey === $nameKey) {
-        $u["name"] = $name;
-        $u["nameKey"] = $nameKey;
-        $u["email"] = $email;
-        $saved = $u;
-        return $store;
+
+  tipy_with_store_lock(static function (array $store) use ($name, $nameKey, $email, $passwordHash, &$saved) {
+    foreach ($store["users"] as $u) {
+      if (strtolower((string) ($u["email"] ?? "")) === $email) {
+        throw new RuntimeException("Tento e-mail už má účet — prihlás sa.");
       }
     }
-    unset($u);
     $saved = [
       "id" => bin2hex(random_bytes(16)),
       "name" => $name,
       "nameKey" => $nameKey,
       "email" => $email,
+      "passwordHash" => $passwordHash,
       "createdAt" => gmdate("c"),
     ];
     $store["users"][] = $saved;
     return $store;
   });
-  return $saved;
+
+  return tipy_public_user($saved);
+}
+
+/**
+ * Login by email + password.
+ */
+function tipy_login_user(string $email, string $password): array {
+  $email = strtolower(trim($email));
+  if (!tipy_valid_email($email)) {
+    throw new RuntimeException("Zadaj platný e-mail.");
+  }
+  if ($password === "") {
+    throw new RuntimeException("Zadaj heslo.");
+  }
+
+  $store = tipy_load_store();
+  $found = null;
+  foreach ($store["users"] as $u) {
+    if (strtolower((string) ($u["email"] ?? "")) === $email) {
+      $found = $u;
+      break;
+    }
+  }
+  if (!$found || empty($found["passwordHash"])) {
+    throw new RuntimeException("Nesprávny e-mail alebo heslo.");
+  }
+  if (!tipy_verify_password($password, (string) $found["passwordHash"])) {
+    throw new RuntimeException("Nesprávny e-mail alebo heslo.");
+  }
+  return tipy_public_user($found);
 }
 
 function tipy_auth_diagnostics(): array {
   $cfg = tipy_load_config();
   $secret = trim((string) ($cfg["session_secret"] ?? ""));
   return [
-    "mode" => "name+email",
+    "mode" => "register+login",
     "allowDevTools" => tipy_allow_dev_tools(),
     "sessionSecretSet" => $secret !== "" && $secret !== "VYGENERUJ_DLHY_NAHODNY_RETAZEC",
   ];

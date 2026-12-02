@@ -4,7 +4,7 @@
 
 - **DNS:** `A tipy.mudrc.sk → 193.163.77.169` (rovnaké IP ako `fin.mudrc.sk`)
 - **Kód:** `hosting/tipy.mudrc.sk/` — PHP API + static UI, FTP do `public_html`
-- **Auth:** meno + e-mail (bez overenia schránky). Identita = meno. Session cookie ~1 rok.
+- **Auth:** registrácia (meno + e-mail + heslo) / login (e-mail + heslo). Heslá hashované. Session cookie ~1 rok.
 - **Cron:** HostCreators crontab → `cron/wikipedia.php` (Wikidata P570)
 - **SMTP:** `smtp.hostcreators.sk:465` cez `mail-config.php`
 
@@ -12,7 +12,7 @@ Next.js `/tipy` je len lokálny UX prototyp.
 
 ## Product
 
-- Simple login (name + email).
+- Register (name + email + password) then tip; returning users log in with email + password.
 - Each user picks **exactly 3** celebrities, then **locks**.
 - Earliest Wikidata death among locked tips wins.
 - Announcement email to every registered user.

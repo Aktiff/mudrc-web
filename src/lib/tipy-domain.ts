@@ -14,10 +14,11 @@ export type TipyCelebrity = {
 
 export type TipyUser = {
   id: string;
-  /** Normalized display name — primary identity. */
   nameKey: string;
   email: string;
   name: string;
+  /** Never expose via API. */
+  passwordHash: string;
   createdAt: string;
 };
 

@@ -2,7 +2,7 @@
 
 Celebrity tipovačka (gin). **DNS A → `193.163.77.169`** (rovnaké IP ako `fin.mudrc.sk`). Deploy = FTP do `public_html` subdomény, PHP + static.
 
-**Auth:** meno + e-mail (bez overenia schránky). Identita = meno. Session cookie (~1 rok).
+**Auth:** registrácia (meno + e-mail + heslo) a login (e-mail + heslo). Heslá cez `password_hash`. Session cookie (~1 rok).
 
 ## Čo Ľuboš nastaví na HostCreators
 
@@ -47,7 +47,8 @@ Open http://127.0.0.1:8088/ → meno + e-mail → 3 tipy → lock.
 | Path | Role |
 |------|------|
 | `/` | UI |
-| `/api/auth-login.php` | POST `{name,email}` → session cookie |
+| `/api/auth-register.php` | POST `{name,email,password}` → create + session |
+| `/api/auth-login.php` | POST `{email,password}` → session cookie |
 | `/api/auth-logout.php` | POST logout |
 | `/api/state.php` | contest + board |
 | `/api/picks.php` | PUT picks |

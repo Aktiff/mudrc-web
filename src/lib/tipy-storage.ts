@@ -5,6 +5,12 @@ import { readAppStorageWithFallback, writeAppStorageWithFallback } from "@/lib/a
 import { readLatestAppStorageBlob } from "@/lib/blob-app-storage";
 import { hasBlobStorage } from "@/lib/storage";
 import {
+  tipyHashPassword,
+  tipyNormalizeName,
+  tipyValidEmail,
+  tipyVerifyPassword,
+} from "@/lib/tipy-auth";
+import {
   applyDeathToCelebrity,
   emptyTipyStore,
   normalizeCelebrityIds,
@@ -136,44 +142,62 @@ export async function getTipyStore(): Promise<TipyStore> {
   return loadStore();
 }
 
-export async function upsertTipyUser(input: {
+export function tipyPublicUser(user: TipyUser): Omit<TipyUser, "passwordHash"> {
+  return {
+    id: user.id,
+    nameKey: user.nameKey,
+    email: user.email,
+    name: user.name,
+    createdAt: user.createdAt,
+  };
+}
+
+export async function registerTipyUser(input: {
   email: string;
   name: string;
-}): Promise<TipyUser> {
+  password: string;
+}): Promise<Omit<TipyUser, "passwordHash">> {
   const name = input.name.trim().replace(/\s+/g, " ");
-  const nameKey = name.toLowerCase();
+  const nameKey = tipyNormalizeName(name);
   const email = input.email.trim().toLowerCase();
   if (!name || !nameKey) throw new Error("Zadaj meno.");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Zadaj platný e-mail.");
+  if (!tipyValidEmail(email)) throw new Error("Zadaj platný e-mail.");
+  if (!input.password) throw new Error("Zadaj heslo.");
 
+  const passwordHash = tipyHashPassword(input.password);
   let saved: TipyUser | null = null;
   await updateStore((store) => {
-    const existing = store.users.find(
-      (u) => (u.nameKey || u.name.toLowerCase()) === nameKey
-    );
-    if (existing) {
-      saved = {
-        ...existing,
-        name,
-        nameKey,
-        email,
-      };
-      return {
-        ...store,
-        users: store.users.map((u) => (u.id === existing.id ? saved! : u)),
-      };
+    if (store.users.some((u) => u.email.toLowerCase() === email)) {
+      throw new Error("Tento e-mail už má účet — prihlás sa.");
     }
     saved = {
       id: randomUUID(),
       nameKey,
       email,
       name,
+      passwordHash,
       createdAt: new Date().toISOString(),
     };
     return { ...store, users: [...store.users, saved] };
   });
-  if (!saved) throw new Error("tipy user upsert failed");
-  return saved;
+  if (!saved) throw new Error("register failed");
+  return tipyPublicUser(saved);
+}
+
+export async function loginTipyUser(input: {
+  email: string;
+  password: string;
+}): Promise<Omit<TipyUser, "passwordHash">> {
+  const email = input.email.trim().toLowerCase();
+  if (!tipyValidEmail(email)) throw new Error("Zadaj platný e-mail.");
+  if (!input.password) throw new Error("Zadaj heslo.");
+
+  const store = await loadStore();
+  const found = store.users.find((u) => u.email.toLowerCase() === email);
+  if (!found?.passwordHash || !tipyVerifyPassword(input.password, found.passwordHash)) {
+    throw new Error("Nesprávny e-mail alebo heslo.");
+  }
+  return tipyPublicUser(found);
 }
 
 class TipyUserError extends Error {

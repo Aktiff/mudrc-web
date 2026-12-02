@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { TIPY_SESSION_COOKIE } from "@/lib/tipy-config";
 
 export type TipySessionUser = {
@@ -81,9 +81,30 @@ export function tipyValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
+/** scrypt hash for Next prototype store (PHP production uses password_hash). */
+export function tipyHashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return `scrypt$${salt}$${hash}`;
+}
+
+export function tipyVerifyPassword(password: string, stored: string): boolean {
+  const parts = stored.split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, salt, hash] = parts;
+  try {
+    const next = scryptSync(password, salt, 64);
+    const prev = Buffer.from(hash, "hex");
+    if (prev.length !== next.length) return false;
+    return timingSafeEqual(prev, next);
+  } catch {
+    return false;
+  }
+}
+
 export function authDiagnostics() {
   return {
-    mode: "name+email" as const,
+    mode: "register+login" as const,
     allowDevTools:
       process.env.TIPY_ALLOW_DEV_LOGIN === "1" ||
       process.env.TIPY_ALLOW_DEV_TOOLS === "1" ||

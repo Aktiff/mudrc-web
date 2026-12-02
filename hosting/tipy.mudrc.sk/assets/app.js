@@ -6,20 +6,24 @@ const els = {
   settledText: document.getElementById("settled-text"),
   authGuest: document.getElementById("auth-guest"),
   authUser: document.getElementById("auth-user"),
+  appMain: document.getElementById("app-main"),
   userName: document.getElementById("user-name"),
   userEmail: document.getElementById("user-email"),
   logoutBtn: document.getElementById("logout-btn"),
-  loginName: document.getElementById("login-name"),
+  registerForm: document.getElementById("register-form"),
+  loginForm: document.getElementById("login-form"),
+  regName: document.getElementById("reg-name"),
+  regEmail: document.getElementById("reg-email"),
+  regPassword: document.getElementById("reg-password"),
+  registerBtn: document.getElementById("register-btn"),
   loginEmail: document.getElementById("login-email"),
+  loginPassword: document.getElementById("login-password"),
   loginBtn: document.getElementById("login-btn"),
-  authNote: document.getElementById("auth-note"),
-  picksSection: document.getElementById("picks-section"),
   picksHint: document.getElementById("picks-hint"),
   saveBtn: document.getElementById("save-btn"),
   lockBtn: document.getElementById("lock-btn"),
   grid: document.getElementById("celeb-grid"),
   board: document.getElementById("board"),
-  guestHint: document.getElementById("guest-hint"),
 };
 
 let state = null;
@@ -83,23 +87,17 @@ function render() {
   if (!me) {
     els.authGuest.hidden = false;
     els.authUser.hidden = true;
-    els.picksSection.hidden = true;
-    els.guestHint.hidden = false;
+    els.appMain.hidden = true;
   } else {
     els.authGuest.hidden = true;
     els.authUser.hidden = false;
-    els.picksSection.hidden = false;
-    els.guestHint.hidden = true;
+    els.appMain.hidden = false;
     els.userName.textContent = me.name;
     els.userEmail.textContent = me.email;
     els.picksHint.textContent = `Vybrané ${selected.length}/${PICK_COUNT}${locked ? " · zamknuté" : " · odomknuté"}`;
     els.saveBtn.disabled = busy || locked || settled || selected.length !== PICK_COUNT;
     els.lockBtn.disabled = busy || locked || settled || selected.length !== PICK_COUNT;
   }
-
-  els.authNote.textContent = `Prihlásenie menom + e-mailom (bez overenia). SMTP: ${
-    state.smtp?.configured ? "OK" : "čaká na mail-config.php"
-  } · HostCreators`;
 
   els.grid.innerHTML = "";
   for (const c of state.celebrities || []) {
@@ -161,6 +159,8 @@ async function reload() {
   state = await api("/api/state.php");
   if (state.me?.entry?.celebrityIds?.length) {
     selected = state.me.entry.celebrityIds.slice(0, PICK_COUNT);
+  } else if (!state.me) {
+    selected = [];
   }
   render();
 }
@@ -202,22 +202,48 @@ async function lockPicks() {
 async function logout() {
   await api("/api/auth-logout.php", { method: "POST", body: "{}" });
   selected = [];
+  setMessage(null);
   await reload();
+}
+
+async function register(e) {
+  e.preventDefault();
+  busy = true;
+  els.registerBtn.disabled = true;
+  try {
+    await api("/api/auth-register.php", {
+      method: "POST",
+      body: JSON.stringify({
+        name: els.regName.value,
+        email: els.regEmail.value,
+        password: els.regPassword.value,
+      }),
+    });
+    els.regPassword.value = "";
+    setMessage("Účet vytvorený — si prihlásený. Tipuj!");
+    await reload();
+  } catch (err) {
+    setMessage(err.message);
+  } finally {
+    busy = false;
+    els.registerBtn.disabled = false;
+    render();
+  }
 }
 
 async function login(e) {
   e.preventDefault();
   busy = true;
   els.loginBtn.disabled = true;
-  render();
   try {
     await api("/api/auth-login.php", {
       method: "POST",
       body: JSON.stringify({
-        name: els.loginName.value,
         email: els.loginEmail.value,
+        password: els.loginPassword.value,
       }),
     });
+    els.loginPassword.value = "";
     setMessage(null);
     await reload();
   } catch (err) {
@@ -252,7 +278,8 @@ async function simulateDeath(celebrityId) {
   }
 }
 
-els.authGuest.addEventListener("submit", login);
+els.registerForm.addEventListener("submit", register);
+els.loginForm.addEventListener("submit", login);
 els.logoutBtn.addEventListener("click", logout);
 els.saveBtn.addEventListener("click", savePicks);
 els.lockBtn.addEventListener("click", lockPicks);

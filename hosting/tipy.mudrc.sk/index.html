@@ -29,47 +29,65 @@
       <p id="settled-text" style="font-size:1.15rem;margin:.4rem 0 0"></p>
     </section>
 
-    <section class="section">
-      <form id="auth-guest" class="row" style="align-items:end">
-        <label>Meno (tak ťa poznáme)<input id="login-name" name="name" required autocomplete="nickname" placeholder="napr. Ľuboš" /></label>
-        <label>E-mail<input id="login-email" name="email" type="email" required autocomplete="email" placeholder="ty@email.com" /></label>
-        <button type="submit" class="btn btn-primary" id="login-btn">Prihlásiť sa</button>
-      </form>
-      <div id="auth-user" hidden>
-        <div class="row" style="justify-content:space-between;align-items:center">
-          <div>
-            <div id="user-name" style="font-weight:600"></div>
-            <div id="user-email" class="muted"></div>
-          </div>
-          <button type="button" class="btn btn-outline" id="logout-btn">Odhlásiť</button>
-        </div>
+    <!-- Guest: register + login -->
+    <section id="auth-guest" class="section">
+      <div class="card auth-panel">
+        <p class="eyebrow">Registrácia povinná</p>
+        <h2 class="auth-title">Musíš sa zaregistrovať</h2>
+        <p class="muted" style="margin:.5rem 0 1rem">
+          Bez účtu tipovačku neuvidíš. Zadaj meno, e-mail a heslo — hneď ťa prihlásime.
+        </p>
+        <form id="register-form" class="auth-form">
+          <label>Meno<input id="reg-name" name="name" required autocomplete="nickname" placeholder="napr. Ľuboš" /></label>
+          <label>E-mail<input id="reg-email" name="email" type="email" required autocomplete="email" placeholder="ty@email.com" /></label>
+          <label>Heslo<input id="reg-password" name="password" type="password" required autocomplete="new-password" placeholder="ľubovoľné heslo" /></label>
+          <button type="submit" class="btn btn-primary" id="register-btn">Registrovať</button>
+        </form>
       </div>
-      <p id="auth-note" class="muted" style="margin-top:.75rem">
-        Bez overenia mailu — stačí meno + e-mail. Session cookie ťa drží prihláseného.
-      </p>
+
+      <div class="card auth-panel" style="margin-top:1rem">
+        <h2 class="auth-title" style="font-size:1.75rem">Už máš účet?</h2>
+        <p class="muted" style="margin:.35rem 0 1rem">Prihlás sa e-mailom a heslom.</p>
+        <form id="login-form" class="auth-form">
+          <label>E-mail<input id="login-email" name="email" type="email" required autocomplete="email" /></label>
+          <label>Heslo<input id="login-password" name="password" type="password" required autocomplete="current-password" /></label>
+          <button type="submit" class="btn btn-outline" id="login-btn">Prihlásiť sa</button>
+        </form>
+      </div>
     </section>
 
-    <p id="guest-hint" class="muted">Po prihlásení vyberieš 3 celebrity a tipy zamkneš.</p>
-
-    <section id="picks-section" class="section" hidden>
-      <div class="row" style="justify-content:space-between">
+    <!-- Logged in -->
+    <section id="auth-user" class="section" hidden>
+      <div class="row" style="justify-content:space-between;align-items:center">
         <div>
-          <h2>Tvoje tipy</h2>
-          <p id="picks-hint" class="muted"></p>
+          <div id="user-name" style="font-weight:600"></div>
+          <div id="user-email" class="muted"></div>
         </div>
-        <div class="row">
-          <button type="button" class="btn btn-outline" id="save-btn">Uložiť</button>
-          <button type="button" class="btn btn-primary" id="lock-btn">Zamknúť tipy</button>
-        </div>
+        <button type="button" class="btn btn-outline" id="logout-btn">Odhlásiť</button>
       </div>
-      <div id="celeb-grid" class="grid" style="margin-top:1rem"></div>
     </section>
 
-    <section class="section">
-      <h2>Partia</h2>
-      <p class="muted">Zamknuté tipy sú viditeľné medzi kamarátmi. Pred zámkom sa tipy nezverejňujú.</p>
-      <div id="board" style="display:grid;gap:.5rem;margin-top:.75rem"></div>
-    </section>
+    <div id="app-main" hidden>
+      <section id="picks-section" class="section">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <h2>Súťaže a tipy</h2>
+            <p id="picks-hint" class="muted"></p>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-outline" id="save-btn">Uložiť</button>
+            <button type="button" class="btn btn-primary" id="lock-btn">Zamknúť tipy</button>
+          </div>
+        </div>
+        <div id="celeb-grid" class="grid" style="margin-top:1rem"></div>
+      </section>
+
+      <section class="section">
+        <h2>Partia</h2>
+        <p class="muted">Zamknuté tipy sú viditeľné medzi kamarátmi. Pred zámkom sa tipy nezverejňujú.</p>
+        <div id="board" style="display:grid;gap:.5rem;margin-top:.75rem"></div>
+      </section>
+    </div>
 
     <p class="foot">
       Produkcia: HostCreators (A tipy.mudrc.sk → 193.163.77.169). Death watch: Wikidata P570 cez crontab

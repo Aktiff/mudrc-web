@@ -131,3 +131,16 @@ input {
   font-size: .75rem;
   color: var(--muted);
 }
+.auth-panel { max-width: 28rem; }
+.auth-title {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  margin: .25rem 0 0;
+}
+.auth-form {
+  display: grid;
+  gap: .75rem;
+}
+.auth-form .btn { justify-self: start; margin-top: .25rem; }
