@@ -14,10 +14,10 @@ export type TipyCelebrity = {
 
 export type TipyUser = {
   id: string;
-  googleId: string;
+  /** Normalized display name — primary identity. */
+  nameKey: string;
   email: string;
   name: string;
-  picture?: string | null;
   createdAt: string;
 };
 

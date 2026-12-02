@@ -9,10 +9,9 @@ const els = {
   userName: document.getElementById("user-name"),
   userEmail: document.getElementById("user-email"),
   logoutBtn: document.getElementById("logout-btn"),
-  devBox: document.getElementById("dev-box"),
-  devName: document.getElementById("dev-name"),
-  devEmail: document.getElementById("dev-email"),
-  devLoginBtn: document.getElementById("dev-login-btn"),
+  loginName: document.getElementById("login-name"),
+  loginEmail: document.getElementById("login-email"),
+  loginBtn: document.getElementById("login-btn"),
   authNote: document.getElementById("auth-note"),
   picksSection: document.getElementById("picks-section"),
   picksHint: document.getElementById("picks-hint"),
@@ -26,10 +25,6 @@ const els = {
 let state = null;
 let selected = [];
 let busy = false;
-
-function qs(name) {
-  return new URLSearchParams(location.search).get(name);
-}
 
 function setMessage(text) {
   if (!text) {
@@ -57,12 +52,21 @@ function celebName(id) {
   return c?.name || id;
 }
 
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function render() {
   if (!state) return;
 
   const me = state.me;
   const locked = !!me?.entry?.locked;
   const settled = state.contest?.status === "settled";
+  const allowDev = !!state.auth?.allowDevTools;
 
   if (settled) {
     const winners = (state.board || [])
@@ -81,7 +85,6 @@ function render() {
     els.authUser.hidden = true;
     els.picksSection.hidden = true;
     els.guestHint.hidden = false;
-    els.devBox.hidden = !(state.auth?.allowDevLogin || qs("devLogin") === "1");
   } else {
     els.authGuest.hidden = true;
     els.authUser.hidden = false;
@@ -94,11 +97,9 @@ function render() {
     els.lockBtn.disabled = busy || locked || settled || selected.length !== PICK_COUNT;
   }
 
-  els.authNote.textContent = state.auth?.googleConfigured
-    ? `SMTP: ${state.smtp?.configured ? "OK" : "čaká na mail-config.php"} · HostCreators`
-    : `Google OAuth ešte nie je v tipy-config.php — použi Dev login. SMTP: ${
-        state.smtp?.configured ? "OK" : "čaká na secrets"
-      }.`;
+  els.authNote.textContent = `Prihlásenie menom + e-mailom (bez overenia). SMTP: ${
+    state.smtp?.configured ? "OK" : "čaká na mail-config.php"
+  } · HostCreators`;
 
   els.grid.innerHTML = "";
   for (const c of state.celebrities || []) {
@@ -115,7 +116,7 @@ function render() {
       <span>${on ? "✓" : ""}</span>
     </div>`;
     btn.addEventListener("click", () => toggle(c.id));
-    if (state.auth?.allowDevLogin && c.alive && me) {
+    if (allowDev && c.alive && me) {
       const sim = document.createElement("div");
       sim.className = "muted";
       sim.style.marginTop = ".6rem";
@@ -147,14 +148,6 @@ function render() {
       els.board.appendChild(item);
     }
   }
-}
-
-function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 function toggle(id) {
@@ -212,19 +205,26 @@ async function logout() {
   await reload();
 }
 
-async function devLogin() {
+async function login(e) {
+  e.preventDefault();
   busy = true;
+  els.loginBtn.disabled = true;
   render();
   try {
-    await api("/api/auth-dev-login.php", {
+    await api("/api/auth-login.php", {
       method: "POST",
-      body: JSON.stringify({ name: els.devName.value, email: els.devEmail.value }),
+      body: JSON.stringify({
+        name: els.loginName.value,
+        email: els.loginEmail.value,
+      }),
     });
+    setMessage(null);
     await reload();
-  } catch (e) {
-    setMessage(e.message);
+  } catch (err) {
+    setMessage(err.message);
   } finally {
     busy = false;
+    els.loginBtn.disabled = false;
     render();
   }
 }
@@ -252,11 +252,9 @@ async function simulateDeath(celebrityId) {
   }
 }
 
+els.authGuest.addEventListener("submit", login);
 els.logoutBtn.addEventListener("click", logout);
-els.devLoginBtn.addEventListener("click", devLogin);
 els.saveBtn.addEventListener("click", savePicks);
 els.lockBtn.addEventListener("click", lockPicks);
-
-if (qs("authError")) setMessage(decodeURIComponent(qs("authError")));
 
 reload().catch((e) => setMessage(e.message));

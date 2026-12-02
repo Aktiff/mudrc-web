@@ -56,6 +56,35 @@ function tipy_b64url_decode(string $text): string {
   return $out === false ? "" : $out;
 }
 
+function tipy_http_get_json(string $url, array $headers = []): array {
+  $headerLines = array_merge(["Accept: application/json"], $headers);
+  if (function_exists("curl_init")) {
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+      CURLOPT_HTTPHEADER => $headerLines,
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_TIMEOUT => 30,
+      CURLOPT_USERAGENT => "mudrc-tipy/0.1 (tipy.mudrc.sk)",
+    ]);
+    $raw = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+  } else {
+    $ctx = stream_context_create([
+      "http" => [
+        "method" => "GET",
+        "header" => implode("\r\n", $headerLines) . "\r\n",
+        "timeout" => 30,
+        "ignore_errors" => true,
+      ],
+    ]);
+    $raw = file_get_contents($url, false, $ctx);
+    $code = 0;
+  }
+  $data = json_decode((string) $raw, true);
+  return ["code" => $code, "data" => is_array($data) ? $data : []];
+}
+
 require_once __DIR__ . "/store.php";
 require_once __DIR__ . "/auth.php";
 require_once __DIR__ . "/smtp.php";

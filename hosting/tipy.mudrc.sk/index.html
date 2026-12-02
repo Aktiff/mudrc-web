@@ -30,16 +30,11 @@
     </section>
 
     <section class="section">
-      <div id="auth-guest">
-        <div class="row">
-          <a class="btn btn-primary" href="/api/auth-google.php">Prihlásiť sa cez Gmail</a>
-        </div>
-        <div id="dev-box" class="row" style="margin-top:1rem" hidden>
-          <label>Meno<input id="dev-name" value="Dev Tipér" /></label>
-          <label>E-mail<input id="dev-email" value="dev@tipy.local" /></label>
-          <button type="button" class="btn btn-outline" id="dev-login-btn">Dev login</button>
-        </div>
-      </div>
+      <form id="auth-guest" class="row" style="align-items:end">
+        <label>Meno (tak ťa poznáme)<input id="login-name" name="name" required autocomplete="nickname" placeholder="napr. Ľuboš" /></label>
+        <label>E-mail<input id="login-email" name="email" type="email" required autocomplete="email" placeholder="ty@email.com" /></label>
+        <button type="submit" class="btn btn-primary" id="login-btn">Prihlásiť sa</button>
+      </form>
       <div id="auth-user" hidden>
         <div class="row" style="justify-content:space-between;align-items:center">
           <div>
@@ -49,7 +44,9 @@
           <button type="button" class="btn btn-outline" id="logout-btn">Odhlásiť</button>
         </div>
       </div>
-      <p id="auth-note" class="muted" style="margin-top:.75rem"></p>
+      <p id="auth-note" class="muted" style="margin-top:.75rem">
+        Bez overenia mailu — stačí meno + e-mail. Session cookie ťa drží prihláseného.
+      </p>
     </section>
 
     <p id="guest-hint" class="muted">Po prihlásení vyberieš 3 celebrity a tipy zamkneš.</p>

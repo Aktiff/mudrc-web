@@ -41,7 +41,6 @@ export async function GET() {
         ...publicEntryView(entry, false),
         name: user?.name ?? "Tipér",
         email: user?.email ?? null,
-        picture: user?.picture ?? null,
       };
     }),
     auth: authDiagnostics(),

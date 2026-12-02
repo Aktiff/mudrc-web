@@ -11,7 +11,7 @@ $secret = trim((string) ($cfg["cron_secret"] ?? ""));
 $auth = (string) ($_SERVER["HTTP_AUTHORIZATION"] ?? "");
 $bearerOk = $secret !== "" && $auth === "Bearer " . $secret;
 
-if (!tipy_allow_dev_login() && !$bearerOk) {
+if (!tipy_allow_dev_tools() && !$bearerOk) {
   tipy_json(["error" => "Dev simulate vypnuté."], 403);
 }
 

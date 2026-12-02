@@ -137,22 +137,26 @@ export async function getTipyStore(): Promise<TipyStore> {
 }
 
 export async function upsertTipyUser(input: {
-  googleId: string;
   email: string;
   name: string;
-  picture?: string | null;
 }): Promise<TipyUser> {
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const nameKey = name.toLowerCase();
+  const email = input.email.trim().toLowerCase();
+  if (!name || !nameKey) throw new Error("Zadaj meno.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Zadaj platný e-mail.");
+
   let saved: TipyUser | null = null;
   await updateStore((store) => {
     const existing = store.users.find(
-      (u) => u.googleId === input.googleId || u.email.toLowerCase() === input.email.toLowerCase()
+      (u) => (u.nameKey || u.name.toLowerCase()) === nameKey
     );
     if (existing) {
       saved = {
         ...existing,
-        email: input.email.toLowerCase(),
-        name: input.name || existing.name,
-        picture: input.picture ?? existing.picture,
+        name,
+        nameKey,
+        email,
       };
       return {
         ...store,
@@ -161,10 +165,9 @@ export async function upsertTipyUser(input: {
     }
     saved = {
       id: randomUUID(),
-      googleId: input.googleId,
-      email: input.email.toLowerCase(),
-      name: input.name || input.email,
-      picture: input.picture ?? null,
+      nameKey,
+      email,
+      name,
       createdAt: new Date().toISOString(),
     };
     return { ...store, users: [...store.users, saved] };

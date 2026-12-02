@@ -17,7 +17,6 @@ type BoardRow = {
   userId: string;
   name: string;
   email: string | null;
-  picture: string | null;
   locked: boolean;
   lockedAt: string | null;
   celebrityIds: string[];
@@ -41,7 +40,6 @@ type StatePayload = {
     userId: string;
     email: string;
     name: string;
-    picture?: string | null;
     entry: null | {
       celebrityIds: string[];
       locked: boolean;
@@ -49,25 +47,23 @@ type StatePayload = {
     };
   };
   board: BoardRow[];
-  auth: { googleConfigured: boolean; allowDevLogin: boolean; sessionSecretSet: boolean };
+  auth: { mode: string; allowDevTools: boolean; sessionSecretSet: boolean };
   smtp: { configured: boolean; host: string; from: string | null };
 };
 
 export default function TipyApp({
   basePath,
   authError,
-  preferDevLogin,
 }: {
   basePath: "" | "/tipy";
   authError?: string | null;
-  preferDevLogin?: boolean;
 }) {
   const [state, setState] = useState<StatePayload | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(authError || null);
-  const [devName, setDevName] = useState("Dev Tipér");
-  const [devEmail, setDevEmail] = useState("dev@tipy.local");
+  const [loginName, setLoginName] = useState("");
+  const [loginEmail, setLoginEmail] = useState("");
 
   const api = useCallback((path: string) => `/api/tipy${path}`, []);
 
@@ -123,11 +119,7 @@ export default function TipyApp({
   }
 
   async function lockPicks() {
-    if (
-      !window.confirm(
-        `Naozaj zamknúť ${TIPY_PICK_COUNT} tipy? Potom ich už nejde zmeniť.`
-      )
-    ) {
+    if (!window.confirm(`Naozaj zamknúť ${TIPY_PICK_COUNT} tipy? Potom ich už nejde zmeniť.`)) {
       return;
     }
     setBusy(true);
@@ -160,27 +152,28 @@ export default function TipyApp({
     await reload();
   }
 
-  async function devLogin() {
+  async function login(e: React.FormEvent) {
+    e.preventDefault();
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch(api("/auth/dev-login"), {
+      const res = await fetch(api("/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: devName, email: devEmail }),
+        body: JSON.stringify({ name: loginName, email: loginEmail }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Dev login zlyhal");
+      if (!res.ok) throw new Error(data.error || "Login zlyhal");
       await reload();
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Chyba");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Chyba");
     } finally {
       setBusy(false);
     }
   }
 
   async function simulateDeath(celebrityId: string) {
-    if (!state?.auth.allowDevLogin) return;
+    if (!state?.auth.allowDevTools) return;
     if (!window.confirm("Simulovať úmrtie (dev)?")) return;
     setBusy(true);
     try {
@@ -226,7 +219,7 @@ export default function TipyApp({
 
       <header className="mx-auto max-w-4xl px-4 pt-10 pb-6 sm:pt-14 text-center sm:text-left">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-orange-readable">
-          tipy.mudrc.sk
+          tipy.mudrc.sk · local prototype
         </p>
         <h1 className="font-display text-6xl sm:text-7xl md:text-8xl text-brand-text tracking-wide uppercase leading-[0.9] mt-2">
           Tipovačka
@@ -261,60 +254,40 @@ export default function TipyApp({
           </section>
         ) : null}
 
-        {/* Auth */}
         <section className="space-y-4">
           {!state?.me ? (
-            <div className="flex flex-col sm:flex-row sm:items-end gap-4">
-              <a
-                href="/api/tipy/auth/google"
-                className="btn-primary justify-center sm:justify-start"
-              >
-                Prihlásiť sa cez Gmail
-              </a>
-              {(state?.auth.allowDevLogin || preferDevLogin) && (
-                <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
-                  <label className="text-sm text-brand-muted">
-                    Meno
-                    <input
-                      className="mt-1 block w-full rounded-lg border border-brand-border bg-brand-card px-3 py-2 text-brand-text"
-                      value={devName}
-                      onChange={(e) => setDevName(e.target.value)}
-                    />
-                  </label>
-                  <label className="text-sm text-brand-muted">
-                    E-mail
-                    <input
-                      className="mt-1 block w-full rounded-lg border border-brand-border bg-brand-card px-3 py-2 text-brand-text"
-                      value={devEmail}
-                      onChange={(e) => setDevEmail(e.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    disabled={busy}
-                    onClick={devLogin}
-                  >
-                    Dev login
-                  </button>
-                </div>
-              )}
-            </div>
+            <form onSubmit={login} className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <label className="text-sm text-brand-muted">
+                Meno (tak ťa poznáme)
+                <input
+                  className="mt-1 block w-full rounded-lg border border-brand-border bg-brand-card px-3 py-2 text-brand-text"
+                  value={loginName}
+                  onChange={(e) => setLoginName(e.target.value)}
+                  required
+                  autoComplete="nickname"
+                />
+              </label>
+              <label className="text-sm text-brand-muted">
+                E-mail
+                <input
+                  type="email"
+                  className="mt-1 block w-full rounded-lg border border-brand-border bg-brand-card px-3 py-2 text-brand-text"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                />
+              </label>
+              <button type="submit" className="btn-primary" disabled={busy}>
+                Prihlásiť sa
+              </button>
+            </form>
           ) : (
             <div className="flex flex-wrap items-center gap-3 justify-between">
               <div className="flex items-center gap-3">
-                {state.me.picture ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={state.me.picture}
-                    alt=""
-                    className="h-10 w-10 rounded-full border border-brand-border"
-                  />
-                ) : (
-                  <div className="h-10 w-10 rounded-full bg-brand-orange text-brand-btn-fg flex items-center justify-center font-bold">
-                    {state.me.name.slice(0, 1).toUpperCase()}
-                  </div>
-                )}
+                <div className="h-10 w-10 rounded-full bg-brand-orange text-brand-btn-fg flex items-center justify-center font-bold">
+                  {state.me.name.slice(0, 1).toUpperCase()}
+                </div>
                 <div>
                   <div className="font-semibold text-brand-text">{state.me.name}</div>
                   <div className="text-sm text-brand-muted">{state.me.email}</div>
@@ -325,15 +298,13 @@ export default function TipyApp({
               </button>
             </div>
           )}
-          {state && !state.auth.googleConfigured ? (
-            <p className="text-xs text-brand-muted">
-              Google OAuth ešte nie je nastavené na Verceli — lokálne použi Dev login.
-              SMTP: {state.smtp.configured ? `OK (${state.smtp.host})` : "čaká na secrets"}.
-            </p>
-          ) : null}
+          <p className="text-xs text-brand-muted">
+            Meno + e-mail bez overenia · session cookie · SMTP:{" "}
+            {state?.smtp.configured ? `OK (${state.smtp.host})` : "čaká na secrets"}.
+            Produkcia je HostCreators PHP, nie tento Next prototype.
+          </p>
         </section>
 
-        {/* Picks */}
         {state?.me ? (
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -372,7 +343,9 @@ export default function TipyApp({
                     <button
                       type="button"
                       onClick={() => toggle(c.id)}
-                      disabled={locked || settled || (!isOn && selected.length >= TIPY_PICK_COUNT) || !c.alive}
+                      disabled={
+                        locked || settled || (!isOn && selected.length >= TIPY_PICK_COUNT) || !c.alive
+                      }
                       className={[
                         "w-full text-left rounded-2xl border px-4 py-4 transition-colors",
                         isOn
@@ -403,7 +376,7 @@ export default function TipyApp({
                           {isOn ? "✓" : ""}
                         </span>
                       </div>
-                      {state.auth.allowDevLogin && c.alive ? (
+                      {state.auth.allowDevTools && c.alive ? (
                         <span
                           role="button"
                           tabIndex={0}
@@ -432,7 +405,6 @@ export default function TipyApp({
           <p className="text-brand-muted">Po prihlásení vyberieš 3 celebrity a tipy zamkneš.</p>
         )}
 
-        {/* Board */}
         <section className="space-y-3">
           <h2 className="font-display text-4xl uppercase text-brand-text">Partia</h2>
           <p className="text-sm text-brand-muted">
@@ -456,9 +428,7 @@ export default function TipyApp({
                   </div>
                   <div className="text-sm text-brand-muted">
                     {row.locked
-                      ? row.celebrityIds
-                          .map((id) => celebById.get(id)?.name || id)
-                          .join(" · ")
+                      ? row.celebrityIds.map((id) => celebById.get(id)?.name || id).join(" · ")
                       : `${row.pickCount}/${state.pickCount} tipov (skryté)`}
                   </div>
                 </li>
@@ -468,8 +438,9 @@ export default function TipyApp({
         </section>
 
         <p className="text-xs text-brand-muted pt-4 border-t border-brand-border">
-          Toto je lokálny Next prototyp. Produkcia: HostCreators PHP v{" "}
-          <code className="text-brand-text">hosting/tipy.mudrc.sk</code> (DNS A → 193.163.77.169).
+          Produkcia: HostCreators PHP v <code className="text-brand-text">hosting/tipy.mudrc.sk</code>{" "}
+          (DNS A → 193.163.77.169). Local path:{" "}
+          <code className="text-brand-text">{basePath || "/"}</code>.
         </p>
       </div>
     </div>

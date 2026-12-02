@@ -6,14 +6,13 @@ export const dynamic = "force-dynamic";
 export default function TipyHomePage({
   searchParams,
 }: {
-  searchParams?: { authError?: string; devLogin?: string };
+  searchParams?: { authError?: string };
 }) {
   const { basePath } = tipyRequestContext();
   return (
     <TipyApp
       basePath={basePath}
       authError={searchParams?.authError ? decodeURIComponent(searchParams.authError) : null}
-      preferDevLogin={searchParams?.devLogin === "1"}
     />
   );
 }

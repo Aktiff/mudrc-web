@@ -18,7 +18,7 @@ $ok = $cli;
 if (!$ok && $secret !== "") {
   $ok = hash_equals($secret, $key) || $auth === "Bearer " . $secret;
 }
-if (!$ok && $secret === "" && tipy_allow_dev_login()) {
+if (!$ok && $secret === "" && tipy_allow_dev_tools()) {
   $ok = true;
 }
 if (!$ok) {
