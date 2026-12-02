@@ -8,6 +8,7 @@ Celebrity tipovačka (gin). **DNS A → `193.163.77.169`**. Deploy = FTP, PHP + 
 
 - Registrácia: prezývka + e-mail + heslo
 - Login: e-mail + heslo
+- Session cookie `tipy_session`: Max-Age ~400 dní (browser max) + slide-refresh pri každom API hite
 - Po logine vždy editovateľná prezývka → `POST /api/nickname.php`
 
 ## Tips

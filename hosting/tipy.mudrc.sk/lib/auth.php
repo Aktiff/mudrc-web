@@ -2,8 +2,11 @@
 declare(strict_types=1);
 
 const TIPY_SESSION_COOKIE = "tipy_session";
-/** Cookie lifetime: 1 year — stay logged in among friends. */
-const TIPY_SESSION_MAX_AGE = 60 * 60 * 24 * 365;
+/**
+ * Persistent login: Chromium caps cookies at ~400 days — use that max.
+ * tipy_current_session() slide-refreshes so active browsers stay signed in.
+ */
+const TIPY_SESSION_MAX_AGE = 60 * 60 * 24 * 400;
 
 function tipy_session_secret(): string {
   $cfg = tipy_load_config();
@@ -71,14 +74,25 @@ function tipy_set_cookie(string $name, string $value, int $maxAge): void {
   $secure = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off")
     || (($_SERVER["SERVER_PORT"] ?? null) == 443)
     || (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https");
-  $opts = [
-    "expires" => time() + $maxAge,
-    "path" => "/",
-    "secure" => $secure,
-    "httponly" => true,
-    "samesite" => "Lax",
-  ];
-  setcookie($name, $value, $opts);
+  // Deletion: expire in the past.
+  if ($maxAge < 0) {
+    $expires = time() - 3600;
+    $maxAgeHeader = 0;
+    $value = "";
+  } else {
+    $expires = time() + $maxAge;
+    $maxAgeHeader = $maxAge;
+  }
+  // Explicit Max-Age + Expires (far-future / browser-max practical lifetime).
+  $cookie = sprintf(
+    "%s=%s; Expires=%s; Max-Age=%d; Path=/; HttpOnly; SameSite=Lax%s",
+    $name,
+    $value,
+    gmdate("D, d M Y H:i:s", $expires) . " GMT",
+    $maxAgeHeader,
+    $secure ? "; Secure" : ""
+  );
+  header("Set-Cookie: " . $cookie, false);
 }
 
 function tipy_clear_cookie(string $name): void {
@@ -122,7 +136,16 @@ function tipy_verify_session_token(?string $token): ?array {
 }
 
 function tipy_current_session(): ?array {
-  return tipy_verify_session_token($_COOKIE[TIPY_SESSION_COOKIE] ?? null);
+  $session = tipy_verify_session_token($_COOKIE[TIPY_SESSION_COOKIE] ?? null);
+  if ($session) {
+    // Sliding expiry: renew cookie + token on every authenticated request.
+    tipy_issue_session_for_user([
+      "id" => $session["userId"],
+      "email" => $session["email"],
+      "name" => $session["name"],
+    ]);
+  }
+  return $session;
 }
 
 function tipy_issue_session_for_user(array $user): void {
