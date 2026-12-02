@@ -30,7 +30,7 @@ Redirect URI (presne): `https://tipy.mudrc.sk/api/auth-callback.php`
 |------|---------|
 | `google_client_id` / `google_client_secret` | OAuth Web client |
 | `session_secret` / `cron_secret` | náhodné reťazce |
-| `admin_emails` | `["jeho@gmail.com"]` — **povinné pre admin panel** |
+| `admin_emails` | `["valachlubo@gmail.com"]` — **povinné pre admin panel** |
 | `starting_credits` | `10` |
 | `default_odds` | `[2.0, 3.5, 5.0]` |
 | `lock_stake` | `3` |
@@ -41,6 +41,20 @@ Redirect URI (presne): `https://tipy.mudrc.sk/api/auth-callback.php`
 
 Prihlásený accordion **Návrhy**: (1) celkové zlepšenia tipovačky, (2) nápady na **nové súťaže**.
 Každý môže **upraviť/zmazať** len svoje → `POST|PUT|DELETE /api/suggestions.php`.
+
+## Vyhodnotenie súťaží
+
+| Súťaž | Settle |
+|-------|--------|
+| **#1** celebrity death | **Auto** Wikidata P570 (`cron/wikipedia.php` + admin „poll teraz“) |
+| Ďalšie súťaže | **Manuálne** admin → vyber zamknutý tip → Uzavrieť |
+
+Admin endpoints: `admin-poll-deaths.php`, `admin-settle.php`, `admin-send-test-mail.php` (→ `valachlubo@gmail.com`).
+
+### SMTP test / blocker
+
+Live (2026-12-02): `smtp.userSet=true`, **`passSet=false`** — `mail-config.php` má username `tipy@mudrc.sk`, ale **password prázdne**.
+Ľuboš musí doplniť heslo schránky cez FTP (WebAdmin → E-maily). Potom Admin → **Poslať testovací e-mail**.
 
 ## FTP deploy (opatrne so store)
 

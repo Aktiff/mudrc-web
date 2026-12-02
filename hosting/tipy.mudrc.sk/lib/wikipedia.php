@@ -765,38 +765,59 @@ function tipy_locked_wikidata_ids(array $store): array {
   return array_values(array_unique($ids));
 }
 
-/** @return array{checked:int, newlyDead:array, error?:string} */
+/**
+ * Poll Wikidata P570 for all locked tip IDs (súťaž #1 auto-settle).
+ * Re-fetches every run; returns newlyDead + refreshed (date changed).
+ *
+ * @return array{checked:int, newlyDead:array, refreshed:array, error?:string}
+ */
 function tipy_poll_wikidata_deaths(array $store): array {
   $ids = tipy_locked_wikidata_ids($store);
   try {
     $deaths = tipy_fetch_death_dates($ids);
     $newly = [];
+    $refreshed = [];
     $nameById = [];
     foreach ($store["entries"] as $entry) {
+      if (empty($entry["locked"])) {
+        continue;
+      }
       foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
         $nameById[$p["wikidataId"]] = $p["name"];
       }
     }
     foreach ($deaths as $wid => $deathDate) {
-      if (!empty($store["deaths"][$wid])) {
-        continue;
+      $prev = $store["deaths"][$wid] ?? null;
+      if ($prev === null || $prev === "") {
+        $newly[] = [
+          "wikidataId" => $wid,
+          "name" => $nameById[$wid] ?? $wid,
+          "deathDate" => $deathDate,
+        ];
+      } elseif ((string) $prev !== (string) $deathDate) {
+        $refreshed[] = [
+          "wikidataId" => $wid,
+          "name" => $nameById[$wid] ?? $wid,
+          "deathDate" => $deathDate,
+          "previous" => (string) $prev,
+        ];
       }
-      $newly[] = [
-        "wikidataId" => $wid,
-        "name" => $nameById[$wid] ?? $wid,
-        "deathDate" => $deathDate,
-      ];
     }
-    // Invalidate autocomplete caches when new deaths appear
-    if ($newly) {
+    // Invalidate autocomplete caches when deaths appear/change
+    if ($newly || $refreshed) {
       $dir = tipy_search_cache_dir();
       foreach (glob($dir . "/" . TIPY_SEARCH_CACHE_VER . "-*.json") ?: [] as $f) {
         @unlink($f);
       }
     }
-    return ["checked" => count($ids), "newlyDead" => $newly];
+    return [
+      "checked" => count($ids),
+      "newlyDead" => $newly,
+      "refreshed" => $refreshed,
+      "aliveStill" => max(0, count($ids) - count($deaths)),
+    ];
   } catch (Throwable $e) {
-    return ["checked" => count($ids), "newlyDead" => [], "error" => $e->getMessage()];
+    return ["checked" => count($ids), "newlyDead" => [], "refreshed" => [], "error" => $e->getMessage()];
   }
 }
 

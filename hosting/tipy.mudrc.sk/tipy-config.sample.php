@@ -20,7 +20,7 @@ return [
   "cron_secret" => "VYGENERUJ_CRON_SECRET",
   /** Google e-maily adminov (Ľuboš). Normalizované lowercase. */
   "admin_emails" => [
-    // "lubos@example.com",
+    "valachlubo@gmail.com",
   ],
   /** Kredity pre nového používateľa (a migrácia ak v store chýbajú). */
   "starting_credits" => 10,

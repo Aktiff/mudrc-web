@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/app.css?v=15" />
+  <link rel="stylesheet" href="/assets/app.css?v=16" />
 </head>
 <body>
   <div class="wrap">
@@ -178,6 +178,23 @@
               <h3 class="board-heading">Kredity hráčov</h3>
               <div id="admin-users" class="admin-users"></div>
             </div>
+            <div class="admin-settle-wrap">
+              <h3 class="board-heading">Vyhodnotenie</h3>
+              <p id="admin-settle-mode" class="muted board-lead"></p>
+              <div class="admin-settle-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="admin-poll-btn">Spustiť Wikidata poll teraz</button>
+                <button type="button" class="btn btn-outline btn-sm" id="admin-test-mail-btn">Poslať testovací e-mail</button>
+              </div>
+              <form id="admin-settle-form" class="admin-settle-form">
+                <label>Manuálne uzavrieť (budúce súťaže / force)
+                  <select id="admin-settle-winner" required>
+                    <option value="">— vyber zamknutý tip —</option>
+                  </select>
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm">Uzavrieť súťaž</button>
+              </form>
+              <p id="admin-smtp-note" class="muted"></p>
+            </div>
           </div>
         </details>
       </div>
@@ -191,6 +208,6 @@
       Hosting: HostCreators · Wikipedia / Wikidata · smtp.hostcreators.sk
     </p>
   </div>
-  <script src="/assets/app.js?v=15" defer></script>
+  <script src="/assets/app.js?v=16" defer></script>
 </body>
 </html>

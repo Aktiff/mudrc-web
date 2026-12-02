@@ -35,9 +35,12 @@ if (!empty($poll["error"])) {
 }
 
 $next = tipy_with_store_lock(static function (array $s) use ($poll) {
-  foreach ($poll["newlyDead"] as $d) {
+  foreach (array_merge($poll["newlyDead"] ?? [], $poll["refreshed"] ?? []) as $d) {
     $s = tipy_apply_death($s, (string) $d["wikidataId"], (string) $d["deathDate"]);
   }
+  // Always re-run auto settle for contest-1 even if poll found nothing new
+  // (deaths may already be in store from a prior partial write).
+  $s = tipy_settle_if_needed($s);
   $s["contest"]["lastPollAt"] = gmdate("c");
   return $s;
 });

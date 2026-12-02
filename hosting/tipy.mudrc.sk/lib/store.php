@@ -12,6 +12,8 @@ function tipy_default_contest(): array {
     "title" => "Ktorá celebrita umrie prvá?",
     "prize" => "fľaša ginu",
     "status" => "open",
+    /** contest-1: Wikidata P570 auto; future contests: "manual" */
+    "settleMode" => "wikidata_auto",
     "pickCount" => 3,
     "odds" => [2.0, 3.5, 5.0],
     "lockStake" => 3,
@@ -45,6 +47,8 @@ function tipy_normalize_store(?array $data): array {
     ? (string) $contest["prize"]
     : "fľaša ginu";
   $contest["id"] = "contest-1";
+  // Súťaž #1 always auto-settles from Wikidata deaths.
+  $contest["settleMode"] = "wikidata_auto";
   $pickN = tipy_config_pick_count();
   $contest["pickCount"] = $pickN;
   $contest["odds"] = tipy_normalize_odds($contest["odds"] ?? tipy_default_odds(), $pickN);

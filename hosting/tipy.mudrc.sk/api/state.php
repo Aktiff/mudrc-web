@@ -80,6 +80,7 @@ $contestOut = [
   "title" => $contest["title"] ?? "Ktorá celebrita umrie prvá?",
   "prize" => $contest["prize"] ?? "fľaša ginu",
   "status" => $contest["status"] ?? "open",
+  "settleMode" => tipy_contest_settle_mode($contest),
   "pickCount" => tipy_pick_count(),
   "odds" => $odds,
   "lockStake" => (int) ($contest["lockStake"] ?? tipy_default_lock_stake()),
@@ -87,8 +88,25 @@ $contestOut = [
   "winnerName" => $contest["winnerName"] ?? null,
   "winnerUserIds" => $contest["winnerUserIds"] ?? [],
   "settledAt" => $contest["settledAt"] ?? null,
+  "settledVia" => $contest["settledVia"] ?? null,
   "lastPollAt" => $contest["lastPollAt"] ?? null,
 ];
+
+$lockedPickOptions = [];
+if ($isAdmin) {
+  foreach ($store["entries"] as $entry) {
+    if (empty($entry["locked"])) {
+      continue;
+    }
+    foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
+      $lockedPickOptions[$p["wikidataId"]] = [
+        "wikidataId" => $p["wikidataId"],
+        "name" => $p["name"],
+      ];
+    }
+  }
+  $lockedPickOptions = array_values($lockedPickOptions);
+}
 
 $meOut = null;
 if ($session) {
@@ -123,6 +141,7 @@ tipy_json([
   "board" => $board,
   "suggestions" => $suggestions,
   "adminUsers" => $adminUsers,
+  "lockedPickOptions" => $lockedPickOptions,
   "takenWikidataIds" => array_keys($taken),
   "auth" => tipy_auth_diagnostics(),
   "smtp" => tipy_smtp_diagnostics(),

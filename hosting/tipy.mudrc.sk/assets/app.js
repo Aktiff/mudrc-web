@@ -55,6 +55,12 @@ const els = {
   adminOddsForm: $("admin-odds-form"),
   adminUsers: $("admin-users"),
   lockStake: $("lock-stake"),
+  adminSettleMode: $("admin-settle-mode"),
+  adminSettleForm: $("admin-settle-form"),
+  adminSettleWinner: $("admin-settle-winner"),
+  adminPollBtn: $("admin-poll-btn"),
+  adminTestMailBtn: $("admin-test-mail-btn"),
+  adminSmtpNote: $("admin-smtp-note"),
 };
 
 /** @type {Array<{wikidataId:string,name:string,age:?number,birthDate:?string,deathDate?:?string}|null>} */
@@ -387,6 +393,34 @@ function renderAdmin() {
     </div>`
     )
     .join("");
+
+  const mode = state.contest?.settleMode || "wikidata_auto";
+  const lastPoll = state.contest?.lastPollAt || "ešte nebežal";
+  if (els.adminSettleMode) {
+    els.adminSettleMode.textContent =
+      mode === "wikidata_auto"
+        ? `Súťaž #1: auto Wikidata P570. Posledný poll: ${lastPoll}. Ďalšie súťaže = manuálne uzavretie nižšie.`
+        : `Manuálne vyhodnotenie. Posledný poll: ${lastPoll}.`;
+  }
+  if (els.adminSettleWinner && document.activeElement !== els.adminSettleWinner) {
+    const opts = state.lockedPickOptions || [];
+    const cur = els.adminSettleWinner.value;
+    els.adminSettleWinner.innerHTML =
+      `<option value="">— vyber zamknutý tip —</option>` +
+      opts
+        .map(
+          (p) =>
+            `<option value="${escapeHtml(p.wikidataId)}">${escapeHtml(p.name)} (${escapeHtml(p.wikidataId)})</option>`
+        )
+        .join("");
+    if (cur) els.adminSettleWinner.value = cur;
+  }
+  if (els.adminSmtpNote) {
+    const smtp = state.smtp || {};
+    els.adminSmtpNote.textContent = smtp.configured
+      ? "SMTP OK — testovací mail pôjde na valachlubo@gmail.com."
+      : "SMTP blocker: mail-config.php má username, ale chýba password (doplň cez FTP).";
+  }
 }
 
 function setNickOpen(open) {
@@ -828,6 +862,66 @@ async function adjustCredits(userId, delta) {
   }
 }
 
+async function adminPollDeaths() {
+  busy = true;
+  render();
+  try {
+    const data = await api("/api/admin-poll-deaths.php", { method: "POST", body: "{}" });
+    const n = (data.poll?.newlyDead || []).length;
+    const r = (data.poll?.refreshed || []).length;
+    setMessage(`Wikidata poll: checked ${data.poll?.checked ?? 0}, new ${n}, refreshed ${r}.`);
+    await reload();
+  } catch (err) {
+    setMessage(err.message);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function adminManualSettle(e) {
+  e.preventDefault();
+  const wid = els.adminSettleWinner?.value || "";
+  if (!wid) return;
+  if (!confirm("Naozaj uzavrieť súťaž s týmto tipom ako víťazom?")) return;
+  busy = true;
+  render();
+  try {
+    await api("/api/admin-settle.php", {
+      method: "POST",
+      body: JSON.stringify({ winnerWikidataId: wid }),
+    });
+    setMessage("Súťaž uzavretá.");
+    await reload();
+  } catch (err) {
+    setMessage(err.message);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function adminSendTestMail() {
+  busy = true;
+  render();
+  try {
+    const data = await api("/api/admin-send-test-mail.php", {
+      method: "POST",
+      body: JSON.stringify({ to: "valachlubo@gmail.com" }),
+    });
+    if (data.ok) {
+      setMessage(`Testovací e-mail odoslaný na ${data.to}.`);
+    } else {
+      setMessage(data.error || "SMTP zlyhal.");
+    }
+  } catch (err) {
+    setMessage(err.message);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
 onReady(() => {
   bindSlots();
   consumeAuthQuery();
@@ -849,6 +943,9 @@ onReady(() => {
   els.sugOverallList?.addEventListener("click", onSugListClick);
   els.sugContestList?.addEventListener("click", onSugListClick);
   els.adminOddsForm?.addEventListener("submit", saveOdds);
+  els.adminSettleForm?.addEventListener("submit", adminManualSettle);
+  els.adminPollBtn?.addEventListener("click", adminPollDeaths);
+  els.adminTestMailBtn?.addEventListener("click", adminSendTestMail);
   els.adminUsers?.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-delta]");
     if (!btn) return;

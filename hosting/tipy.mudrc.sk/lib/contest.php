@@ -108,27 +108,50 @@ function tipy_locked_dead_picks(array $store): array {
   return $dead;
 }
 
-/** Reopen contest-1 if marked settled without any confirmed locked death. */
+function tipy_contest_settle_mode(array $contest): string {
+  $id = (string) ($contest["id"] ?? "contest-1");
+  // Súťaž #1 is always Wikidata auto; others default to manual.
+  if ($id === "contest-1") {
+    return "wikidata_auto";
+  }
+  $mode = (string) ($contest["settleMode"] ?? "manual");
+  return $mode === "wikidata_auto" ? "wikidata_auto" : "manual";
+}
+
+/** Reopen auto contest if marked settled without any confirmed locked death. */
 function tipy_repair_contest_status(array $store): array {
+  $mode = tipy_contest_settle_mode($store["contest"] ?? []);
   $status = (string) ($store["contest"]["status"] ?? "open");
   $dead = tipy_locked_dead_picks($store);
-  if ($status === "settled" && !$dead) {
+  if ($mode === "wikidata_auto" && $status === "settled" && !$dead) {
     $store["contest"]["status"] = "open";
     $store["contest"]["winnerWikidataId"] = null;
     $store["contest"]["winnerName"] = null;
     $store["contest"]["winnerUserIds"] = [];
     $store["contest"]["settledAt"] = null;
+    $store["contest"]["creditsSettledAt"] = null;
     // Keep announcementSentAt as historical flag if present.
   }
   if ($status !== "settled" && $status !== "open") {
-    $store["contest"]["status"] = $dead ? "settled" : "open";
+    if ($mode === "wikidata_auto") {
+      $store["contest"]["status"] = $dead ? "settled" : "open";
+    } else {
+      $store["contest"]["status"] = "open";
+    }
   }
   return $store;
 }
 
+/**
+ * Auto-settle súťaž #1 when a locked tip has Wikidata P570 / deaths map.
+ * Manual contests are never auto-settled here.
+ */
 function tipy_settle_if_needed(array $store): array {
   $store = tipy_repair_contest_status($store);
   if (($store["contest"]["status"] ?? "") === "settled") {
+    return $store;
+  }
+  if (tipy_contest_settle_mode($store["contest"] ?? []) !== "wikidata_auto") {
     return $store;
   }
 
@@ -140,11 +163,19 @@ function tipy_settle_if_needed(array $store): array {
   usort($dead, static function ($a, $b) {
     return strcmp((string) $a["deathDate"], (string) $b["deathDate"]);
   });
-  $winner = $dead[0];
-  $wid = $winner["wikidataId"];
+  return tipy_finalize_settle($store, $dead[0]["wikidataId"], $dead[0]["name"], "wikidata_auto");
+}
+
+/**
+ * Finalize settle + credit payout (auto or manual).
+ */
+function tipy_finalize_settle(array $store, string $wid, string $winnerName, string $via): array {
   $winnerUsers = [];
   foreach ($store["entries"] as $entry) {
     if (empty($entry["locked"])) {
+      continue;
+    }
+    if (($entry["contestId"] ?? "contest-1") !== ($store["contest"]["id"] ?? "contest-1")) {
       continue;
     }
     foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
@@ -157,10 +188,46 @@ function tipy_settle_if_needed(array $store): array {
 
   $store["contest"]["status"] = "settled";
   $store["contest"]["winnerWikidataId"] = $wid;
-  $store["contest"]["winnerName"] = $winner["name"];
+  $store["contest"]["winnerName"] = $winnerName;
   $store["contest"]["winnerUserIds"] = $winnerUsers;
   $store["contest"]["settledAt"] = gmdate("c");
+  $store["contest"]["settledVia"] = $via;
   return tipy_pay_winner_credits($store, $wid);
+}
+
+/**
+ * Admin manual settle (for contests with settleMode=manual, or force on auto).
+ */
+function tipy_manual_settle(array $store, string $winnerWikidataId): array {
+  $wid = trim($winnerWikidataId);
+  if ($wid === "") {
+    throw new RuntimeException("Chýba winnerWikidataId.");
+  }
+  if (($store["contest"]["status"] ?? "") === "settled") {
+    throw new RuntimeException("Súťaž je už uzavretá.");
+  }
+  $name = $wid;
+  $found = false;
+  foreach ($store["entries"] as $entry) {
+    if (empty($entry["locked"])) {
+      continue;
+    }
+    foreach (tipy_normalize_picks($entry["picks"] ?? []) as $p) {
+      if ($p["wikidataId"] === $wid) {
+        $name = $p["name"];
+        $found = true;
+        break 2;
+      }
+    }
+  }
+  if (!$found) {
+    throw new RuntimeException("Toto Wikidata ID nie je v žiadnom zamknutom tipe.");
+  }
+  // Record death date for board if missing (manual contests / force).
+  if (empty($store["deaths"][$wid])) {
+    $store["deaths"][$wid] = gmdate("Y-m-d");
+  }
+  return tipy_finalize_settle($store, $wid, $name, "manual");
 }
 
 /**
