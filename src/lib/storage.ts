@@ -1400,16 +1400,46 @@ export async function getEventsStorageMeta(): Promise<{
   return { source: "local", configured: !isVercel, eventCount: readLocalEvents().events.length };
 }
 
+function registrationSnapshotFingerprint(regs: Registration[]): string {
+  return regs
+    .map(
+      (reg) =>
+        [
+          reg.id,
+          reg.eventSlug,
+          reg.venue,
+          reg.teamName,
+          reg.players,
+          reg.phone,
+          reg.quizDate ?? "",
+          reg.createdAt,
+        ].join("\u0001")
+    )
+    .sort()
+    .join("\n");
+}
+
 export async function updateRegistrations(
   mutator: (registrations: Registration[]) => Registration[] | Promise<Registration[]>,
   options?: WriteOptions
 ): Promise<{ registrations: Registration[] }> {
-  const current = await loadRegistrations();
-  const next = await mutator(structuredClone(current));
-  assertRegsNotRegressed(current, next, options?.destructive);
-  await persistRegistrations(next);
-
-  return { registrations: next };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const current = await loadRegistrations();
+    const next = await mutator(structuredClone(current));
+    assertRegsNotRegressed(current, next, options?.destructive);
+    // Avoid no-op blob rewrites (admin list used to rewrite on every GET and race with signups).
+    if (registrationSnapshotFingerprint(current) === registrationSnapshotFingerprint(next)) {
+      return { registrations: current };
+    }
+    try {
+      await persistRegistrations(next);
+      return { registrations: next };
+    } catch (error) {
+      if (attempt === 4) throw error;
+      await sleep(250 * (attempt + 1));
+    }
+  }
+  throw new Error("Nepodarilo sa ulozit registracie.");
 }
 
 export async function readEvents(): Promise<{ events: QuizEvent[] }> {
@@ -1561,65 +1591,85 @@ export async function addRegistration(reg: Registration): Promise<void> {
 /**
  * Same team name + venue + event/term → replace the previous row (keep one id).
  * Also collapses any other duplicates for that slot (newest id kept as base).
+ * Read-after-write: if a concurrent stale persist dropped the row, re-apply onto latest.
  */
 export async function upsertRegistration(
   reg: Registration,
   options?: { nearestDate?: string }
 ): Promise<{ registration: Registration; replaced: boolean; removedIds: string[] }> {
-  const { sameRegistrationSlot, preferNewestRegistration } = await import("@/lib/registration-utils");
+  const { applyRegistrationUpsert, registrationUpsertVisible } = await import("@/lib/registration-utils");
   const normalized = normalizeRegistration(reg);
   const nearestDate = (options?.nearestDate ?? normalized.quizDate ?? "").trim();
-  let result = { registration: normalized, replaced: false, removedIds: [] as string[] };
+  let lastError: unknown;
 
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const current = await loadRegistrations();
-    const matches = current.filter((existing) => sameRegistrationSlot(existing, normalized, nearestDate));
-    const winner = preferNewestRegistration(matches);
-    const keepId = winner?.id ?? normalized.id;
-    const removedIds = matches.map((m) => m.id).filter((id) => id !== keepId);
-
-    const nextRow = normalizeRegistration({
-      ...normalized,
-      id: keepId,
-      // Re-registration is the current row; refresh timestamp.
-      createdAt: normalized.createdAt,
-    });
-
-    const withoutMatches = current.filter((existing) => !sameRegistrationSlot(existing, normalized, nearestDate));
-    const next = [...withoutMatches, nextRow];
-
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
+      const current = await loadRegistrations();
+      const applied = applyRegistrationUpsert(current, normalized, nearestDate);
+      let nextRow = normalizeRegistration({
+        ...applied.registration,
+        // Re-registration is the current row; refresh timestamp.
+        createdAt: normalized.createdAt,
+      });
+      let next = applied.registrations.map((row) =>
+        normalizeRegistration((row.id === nextRow.id ? nextRow : row) as Registration)
+      );
+      let replaced = applied.replaced;
+      let removedIds = applied.removedIds;
+
       await persistRegistrations(next);
-      await archiveRegistrationContacts([nextRow]);
-      result = {
-        registration: nextRow,
-        replaced: matches.length > 0,
-        removedIds,
-      };
-      return result;
+
+      // Confirm the row survived concurrent writers (admin GET used to rewrite blob and could drop it).
+      for (let verify = 0; verify < 4; verify++) {
+        if (verify > 0) await sleep(120 * verify);
+        const latest = await loadRegistrations();
+        if (registrationUpsertVisible(latest, nextRow, nearestDate)) {
+          await archiveRegistrationContacts([nextRow]);
+          return { registration: nextRow, replaced, removedIds };
+        }
+        const recovered = applyRegistrationUpsert(latest, nextRow, nearestDate);
+        nextRow = normalizeRegistration({
+          ...recovered.registration,
+          createdAt: normalized.createdAt,
+        });
+        next = recovered.registrations.map((row) =>
+          normalizeRegistration((row.id === nextRow.id ? nextRow : row) as Registration)
+        );
+        replaced = replaced || recovered.replaced;
+        removedIds = Array.from(new Set([...removedIds, ...recovered.removedIds]));
+        await persistRegistrations(next);
+      }
+
+      const finalCheck = await loadRegistrations();
+      if (registrationUpsertVisible(finalCheck, nextRow, nearestDate)) {
+        await archiveRegistrationContacts([nextRow]);
+        return { registration: nextRow, replaced, removedIds };
+      }
+      lastError = new Error(
+        "Registracia sa ulozila, ale hned potom zmizla z uloziska (konflikt zapisu). Skus znova."
+      );
     } catch (error) {
-      if (attempt === 4) throw error;
-      await sleep(250 * (attempt + 1));
+      lastError = error;
     }
+    await sleep(250 * (attempt + 1));
   }
 
-  return result;
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Nepodarilo sa ulozit registraciu.");
 }
 
 /**
  * One-shot cleanup: collapse existing duplicate team+venue+event+term rows (newest wins).
- * Safe to call from admin list; no-op when already unique.
+ * No blob write when already unique (safe for repair jobs; do not call from read-only GET).
  */
 export async function dedupeStoredRegistrations(nearestDate?: string): Promise<number> {
   const { dedupeRegistrationsPreferNewest } = await import("@/lib/registration-utils");
-  let removed = 0;
-  await updateRegistrations((regs) => {
-    const { kept, removedIds } = dedupeRegistrationsPreferNewest(regs, nearestDate);
-    removed = removedIds.length;
-    if (removed === 0) return regs;
-    return kept;
-  }, { destructive: true });
-  return removed;
+  const current = await loadRegistrations();
+  const { kept, removedIds } = dedupeRegistrationsPreferNewest(current, nearestDate);
+  if (removedIds.length === 0) return 0;
+  await updateRegistrations(() => kept, { destructive: true });
+  return removedIds.length;
 }
 
 export async function deleteRegistrationById(id: string): Promise<boolean> {

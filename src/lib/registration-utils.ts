@@ -32,7 +32,7 @@ export function sameRegistrationSlot(
   b: RegistrationSlotLike,
   nearestDate?: string
 ): boolean {
-  if (teamKey(a.teamName) !== teamKey(b.teamName)) return false;
+  if (teamKey(a.teamName ?? "") !== teamKey(b.teamName ?? "")) return false;
   if ((a.venue ?? "").trim().toLowerCase() !== (b.venue ?? "").trim().toLowerCase()) return false;
   const slugA = (a.eventSlug ?? "").trim();
   const slugB = (b.eventSlug ?? "").trim();
@@ -90,6 +90,62 @@ export function dedupeRegistrationsPreferNewest<T extends RegistrationSlotLike>(
     }
   }
   return { kept, removedIds };
+}
+
+/**
+ * Pure upsert into a snapshot: same team+venue+term replaces prior row(s).
+ * Used by storage writes and race-recovery retries.
+ */
+export function applyRegistrationUpsert<T extends RegistrationSlotLike>(
+  current: T[],
+  incoming: T,
+  nearestDate?: string
+): { registrations: T[]; replaced: boolean; removedIds: string[]; registration: T } {
+  const nearest = (nearestDate ?? incoming.quizDate ?? "").trim();
+  const matches = current.filter((existing) => sameRegistrationSlot(existing, incoming, nearest));
+  const winner = preferNewestRegistration(matches);
+  const keepId = winner?.id ?? incoming.id;
+  const removedIds = matches.map((row) => row.id).filter((id): id is string => !!id && id !== keepId);
+  const nextRow = { ...incoming, id: keepId ?? incoming.id };
+  const withoutMatches = current.filter((existing) => !sameRegistrationSlot(existing, incoming, nearest));
+  return {
+    registrations: [...withoutMatches, nextRow],
+    replaced: matches.length > 0,
+    removedIds,
+    registration: nextRow,
+  };
+}
+
+/** True when the latest snapshot still contains this upserted row (id or same slot + fields). */
+export function registrationUpsertVisible<T extends RegistrationSlotLike & { players?: string | number; phone?: string }>(
+  snapshot: T[],
+  expected: T,
+  nearestDate?: string
+): boolean {
+  const nearest = (nearestDate ?? expected.quizDate ?? "").trim();
+  const byId = expected.id ? snapshot.find((row) => row.id === expected.id) : undefined;
+  const row =
+    byId ?? snapshot.find((entry) => sameRegistrationSlot(entry, expected, nearest));
+  if (!row) return false;
+  if (teamKey(row.teamName ?? "") !== teamKey(expected.teamName ?? "")) return false;
+  if ((row.venue ?? "").trim().toLowerCase() !== (expected.venue ?? "").trim().toLowerCase()) return false;
+  if (String(row.players ?? "") !== String(expected.players ?? "")) return false;
+  const phoneRow = String((row as { phone?: string }).phone ?? "").trim();
+  const phoneExpected = String((expected as { phone?: string }).phone ?? "").trim();
+  if (phoneExpected && phoneRow !== phoneExpected) return false;
+  return sameRegistrationSlot(row, expected, nearest || undefined);
+}
+
+/**
+ * Recover a registration lost to a concurrent stale overwrite.
+ * Keeps every row from `latest`, then re-applies `expected` (overwrite same slot).
+ */
+export function recoverRegistrationAfterStaleWrite<T extends RegistrationSlotLike>(
+  latest: T[],
+  expected: T,
+  nearestDate?: string
+): T[] {
+  return applyRegistrationUpsert(latest, expected, nearestDate).registrations;
 }
 
 /** Rovnaká logika ako zoznam v admine: slug alebo podnik. */
