@@ -1,7 +1,11 @@
 import type { PastResult, PastResultTeam, QuizEvent } from "@/lib/data";
 import { parseSkEventDateTime } from "@/lib/data";
 import { findQuizResult, quizResultKey } from "@/lib/quiz-result-key";
-import { estimatedEntryRevenue } from "@/lib/registration-utils";
+import {
+  quizStatFromResult,
+  suggestedTeamPlayers,
+  type QuizStatRow,
+} from "@/lib/quiz-headcounts";
 import { quizTypeOrDefault } from "@/lib/quiz-type";
 import {
   deleteStoredQuiz,
@@ -12,21 +16,17 @@ import {
   upsertStoredQuiz,
 } from "@/lib/storage";
 
-export type QuizStatTeam = { teamName: string; players: number };
-
-export type QuizStatRow = {
-  key: string;
-  slug: string;
-  date: string;
-  venue: string;
-  city: string;
-  entryFee: number;
-  quizType: string;
-  players: number;
-  estimated: boolean;
-  earned: number;
-  teams: QuizStatTeam[];
-};
+export type {
+  EventHeadcountTotals,
+  QuizStatRow,
+  QuizStatTeam,
+} from "@/lib/quiz-headcounts";
+export {
+  eventHeadcountTotals,
+  quizStatFromResult,
+  suggestedQuizPlayers,
+  suggestedTeamPlayers,
+} from "@/lib/quiz-headcounts";
 
 export type QuizStatVenue = { slug: string; venue: string; city: string; entryFee: number };
 
@@ -43,20 +43,6 @@ export type TeamQuizAppearance = {
   teamCount: number;
 };
 
-function hashSeed(seed: string): number {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) hash = (hash * 33 + seed.charCodeAt(i)) >>> 0;
-  return hash;
-}
-
-export function suggestedTeamPlayers(teamName: string, quizSeed: string): number {
-  return 3 + (hashSeed(`${quizSeed}|${teamName}`) % 3);
-}
-
-export function suggestedQuizPlayers(quizSeed: string): number {
-  return 18 + (hashSeed(quizSeed) % 11);
-}
-
 function storedTeamPlayers(team: PastResultTeam): number {
   const n = Number(team.players);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
@@ -66,50 +52,6 @@ function clampTeamPlayers(value: unknown): number {
   const n = typeof value === "number" ? value : parseInt(String(value ?? ""), 10);
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.min(99, Math.round(n));
-}
-
-export function quizStatFromResult(event: QuizEvent, result: PastResult): QuizStatRow {
-  const key = quizResultKey(result);
-  const seed = `${event.slug}|${key}`;
-  const detailed = result.teams ?? [];
-  const hasStoredTeamPlayers = detailed.some((team) => storedTeamPlayers(team) > 0);
-  const storedTotal =
-    typeof result.playerCount === "number" && result.playerCount > 0 ? Math.round(result.playerCount) : 0;
-
-  let players = 0;
-  let estimated = false;
-  let teams: QuizStatTeam[] = [];
-
-  if (hasStoredTeamPlayers) {
-    teams = detailed.map((team) => ({ teamName: team.teamName, players: storedTeamPlayers(team) }));
-    players = teams.reduce((sum, team) => sum + team.players, 0);
-  } else if (storedTotal > 0 && detailed.length === 0) {
-    players = storedTotal;
-  } else if (detailed.length > 0) {
-    estimated = true;
-    teams = detailed.map((team) => ({
-      teamName: team.teamName,
-      players: suggestedTeamPlayers(team.teamName, seed),
-    }));
-    players = teams.reduce((sum, team) => sum + team.players, 0);
-  } else {
-    estimated = true;
-    players = suggestedQuizPlayers(seed);
-  }
-
-  return {
-    key,
-    slug: event.slug,
-    date: result.date,
-    venue: event.venue,
-    city: event.city,
-    entryFee: Number(event.entryFee) || 0,
-    quizType: quizTypeOrDefault(result.quizType),
-    players,
-    estimated,
-    earned: estimatedEntryRevenue(event.entryFee, players),
-    teams,
-  };
 }
 
 function placesForTeams(teams: PastResultTeam[]): Map<string, number> {

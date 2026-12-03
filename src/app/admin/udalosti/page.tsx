@@ -5,7 +5,8 @@ import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton"
 import { formatEventDateLabel, sortEventsForAdminOverview, type QuizEvent } from "@/lib/data";
 import { isExternalEvent, isValidStoredEvent } from "@/lib/event-normalize";
 import { getPollActiveFlagsBySlug } from "@/lib/poll-storage";
-import { estimatedEntryRevenue, formatEuroAmount, formatSkPlayerCountTotal, registrationTotalsForEvent } from "@/lib/registration-utils";
+import { formatEuroAmount, formatSkPlayerCountTotal } from "@/lib/registration-utils";
+import { eventHeadcountTotals } from "@/lib/quiz-headcounts";
 import { getServerAdminContext } from "@/lib/admin-session-server";
 import { venueQuizLabel } from "@/lib/quiz-type";
 import { readAllEventsRaw, readRegistrations, type Registration } from "@/lib/storage";
@@ -67,7 +68,8 @@ export default async function AdminUdalostitPage() {
       <div className="space-y-4">
         {sortedEvents.map((e) => {
           const invalid = !isValidStoredEvent(e);
-          const regTotals = registrationTotalsForEvent(registrations, e.slug, e.venue);
+          const totals = eventHeadcountTotals(e, registrations);
+          const onlyRegs = totals.fromRegistrations && !totals.fromResults;
           return (
           <article
             key={e.slug}
@@ -139,12 +141,19 @@ export default async function AdminUdalostitPage() {
                   ) : (
                     <>
                       <span>
-                        {regTotals.teams}{" "}
-                        {regTotals.teams === 1 ? "registrovaný tím" : "registrovaných tímov"}
+                        {totals.teams}{" "}
+                        {totals.teams === 1
+                          ? onlyRegs
+                            ? "registrovaný tím"
+                            : "tím"
+                          : onlyRegs
+                            ? "registrovaných tímov"
+                            : "tímov"}
                       </span>
-                      <span>{formatSkPlayerCountTotal(regTotals.players)} celkom</span>
+                      <span>{formatSkPlayerCountTotal(totals.players)} celkom</span>
                       <span className="font-semibold text-brand-text">
-                        Predpokladaný príjem {formatEuroAmount(estimatedEntryRevenue(e.entryFee, regTotals.players))}
+                        {onlyRegs ? "Predpokladaný príjem" : "Príjem"}{" "}
+                        {formatEuroAmount(totals.earned)}
                       </span>
                     </>
                   )}

@@ -651,10 +651,25 @@ function enrichEventsWithQuizzes(events: QuizEvent[], quizzes: StoredQuiz[]): Qu
       pastResults: merged.map((result) => {
         const stored = storedByKey.get(quizResultKey(result));
         if (!stored) return result;
-        const playerCount = (stored.teams ?? []).reduce((sum, team) => sum + (team.players ?? 0), 0);
+        const storedPlayers = (stored.teams ?? []).reduce((sum, team) => sum + (team.players ?? 0), 0);
+        const resultPlayers = (result.teams ?? []).reduce((sum, team) => sum + (team.players ?? 0), 0);
+        // Prefer the copy that still carries per-team player counts (latest save / recovery).
+        const teams =
+          storedPlayers > 0
+            ? stored.teams
+            : resultPlayers > 0
+              ? result.teams
+              : stored.teams?.length
+                ? stored.teams
+                : result.teams;
+        const playerCount =
+          (teams ?? []).reduce((sum, team) => sum + (team.players ?? 0), 0) ||
+          storedPlayers ||
+          result.playerCount ||
+          0;
         return {
           ...result,
-          ...(stored.teams?.length ? { teams: stored.teams } : {}),
+          ...(teams?.length ? { teams } : {}),
           ...(playerCount > 0 ? { playerCount } : {}),
           ...(stored.savedBy?.trim() ? { savedBy: stored.savedBy.trim() } : {}),
           ...(stored.savedAt?.trim() ? { savedAt: stored.savedAt.trim() } : {}),
