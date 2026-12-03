@@ -18,11 +18,13 @@ import {
 
 export type {
   EventHeadcountTotals,
+  NextQuizRegistrationEstimate,
   QuizStatRow,
   QuizStatTeam,
 } from "@/lib/quiz-headcounts";
 export {
   eventHeadcountTotals,
+  nextQuizRegistrationEstimate,
   quizStatFromResult,
   suggestedQuizPlayers,
   suggestedTeamPlayers,

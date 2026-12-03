@@ -1,5 +1,9 @@
-import type { PastResult, PastResultTeam, QuizEvent } from "@/lib/data";
-import { groupRegistrationsByTerm } from "@/lib/future-quizzes";
+import { formatEventDateLabel, type PastResult, type PastResultTeam, type QuizEvent } from "@/lib/data";
+import {
+  groupRegistrationsByTerm,
+  nearestUpcomingNight,
+  registrationOnTerm,
+} from "@/lib/future-quizzes";
 import { findQuizResult, normalizeDateKey, quizResultKey } from "@/lib/quiz-result-key";
 import {
   estimatedEntryRevenue,
@@ -152,4 +156,48 @@ export function eventHeadcountTotals(
   }
 
   return { teams, players, earned, fromResults, fromRegistrations };
+}
+
+export type NextQuizRegistrationEstimate = {
+  teams: number;
+  players: number;
+  earned: number;
+  /** SK date of the nearest upcoming night, or null when none. */
+  date: string | null;
+  /** Label like "04.12.2026 · Všeobecný kvíz", or null when none. */
+  title: string | null;
+};
+
+/**
+ * Udalosti / dashboard venue cards: estimated income from current registrations
+ * for the nearest upcoming quiz night only (not lifetime pastResults totals).
+ */
+export function nextQuizRegistrationEstimate(
+  event: QuizEvent,
+  registrations: RegistrationLike[]
+): NextQuizRegistrationEstimate {
+  const night = nearestUpcomingNight(event);
+  if (!night) {
+    return { teams: 0, players: 0, earned: 0, date: null, title: null };
+  }
+
+  const eventRegs = registrations.filter((reg) =>
+    registrationMatchesEvent(reg, event.slug, event.venue)
+  );
+
+  let teams = 0;
+  let players = 0;
+  for (const reg of eventRegs) {
+    if (!registrationOnTerm(reg, night.date, event.date)) continue;
+    teams += 1;
+    players += parseRegistrationPlayerCount(reg.players);
+  }
+
+  return {
+    teams,
+    players,
+    earned: estimatedEntryRevenue(event.entryFee, players),
+    date: night.date,
+    title: `${formatEventDateLabel(night.date)} · ${quizTypeOrDefault(night.quizType)}`,
+  };
 }

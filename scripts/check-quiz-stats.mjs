@@ -17,7 +17,7 @@ fs.writeFileSync(
 import assert from "node:assert/strict";
 import type { QuizEvent } from "../src/lib/data";
 import { mergePastResults } from "../src/lib/quiz-result-key";
-import { eventHeadcountTotals, quizStatFromResult } from "../src/lib/quiz-headcounts";
+import { eventHeadcountTotals, nextQuizRegistrationEstimate, quizStatFromResult } from "../src/lib/quiz-headcounts";
 
 const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
   slug: "lili-cafe",
@@ -147,6 +147,54 @@ const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
   assert.equal(totals.players, 11);
   assert.equal(totals.earned, 44);
   assert.equal(totals.fromRegistrations, false);
+}
+
+// 5. Venue cards: next-quiz estimate uses only nearest upcoming registrations (not pastResults).
+{
+  const event = baseEvent({
+    date: "04.12.2026",
+    pastResults: [
+      {
+        id: "2026-11-20",
+        date: "20.11.2026",
+        winnerTeam: "A",
+        points: 40,
+        teams: [
+          { teamName: "A", rounds: [10], total: 40, ligaPoints: 5, players: 5 },
+          { teamName: "B", rounds: [8], total: 30, ligaPoints: 4, players: 3 },
+        ],
+        playerCount: 8,
+      },
+    ],
+  });
+  const next = nextQuizRegistrationEstimate(event, [
+    {
+      eventSlug: "lili-cafe",
+      venue: "Lili Cafe",
+      teamName: "OldReg",
+      players: "20",
+      quizDate: "20.11.2026",
+    },
+    {
+      eventSlug: "lili-cafe",
+      venue: "Lili Cafe",
+      teamName: "UpcomingA",
+      players: "4",
+      quizDate: "04.12.2026",
+    },
+    {
+      eventSlug: "lili-cafe",
+      venue: "Lili Cafe",
+      teamName: "UpcomingB",
+      players: "3",
+      // undated → nearest upcoming night
+    },
+  ]);
+  assert.equal(next.teams, 2);
+  assert.equal(next.players, 7);
+  assert.equal(next.earned, 28); // 7*4
+  assert.equal(next.date, "04.12.2026");
+  assert.ok(next.title && next.title.includes("04.12.2026"));
 }
 
 console.log("All quiz-stats checks passed.");
