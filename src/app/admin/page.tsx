@@ -5,8 +5,12 @@ import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton"
 import { formatEventDateLabel, sortEventsForAdminOverview } from "@/lib/data";
 import { mergeRegistrationsWithPayBookings } from "@/lib/pay-admin";
 import { readPayTeams, scrubStrayMockPayTeamsOffRealEvents } from "@/lib/pay-storage";
-import { formatEuroAmount, formatSkPlayerCountTotal } from "@/lib/registration-utils";
-import { eventHeadcountTotals } from "@/lib/quiz-headcounts";
+import {
+  formatEuroAmount,
+  formatSkPlayerCountTotal,
+  formatSkTeamCount,
+} from "@/lib/registration-utils";
+import { nextQuizRegistrationEstimate } from "@/lib/quiz-headcounts";
 import { getServerAdminContext } from "@/lib/admin-session-server";
 import { venueQuizLabel } from "@/lib/quiz-type";
 import { readEvents, readRegistrations } from "@/lib/storage";
@@ -92,15 +96,7 @@ export default async function AdminDashboard() {
 
       <div className="space-y-3">
         {sortedEvents.map((e) => {
-          const totals = eventHeadcountTotals(e, allRegistrations);
-          const teamWord =
-            totals.teams === 1
-              ? totals.fromRegistrations && !totals.fromResults
-                ? "reg. tím"
-                : "tím"
-              : totals.fromRegistrations && !totals.fromResults
-                ? "reg. tímov"
-                : "tímov";
+          const next = nextQuizRegistrationEstimate(e, allRegistrations);
           return (
           <article
             key={e.slug}
@@ -131,11 +127,20 @@ export default async function AdminDashboard() {
                 </div>
               </Link>
               <div className="text-sm text-brand-muted shrink-0 text-right">
-                <div>
-                  {totals.teams} {teamWord} · {formatSkPlayerCountTotal(totals.players)}
-                  {" · "}
-                  {formatEuroAmount(totals.earned)}
-                </div>
+                {next.date ? (
+                  <>
+                    <div>
+                      {formatSkTeamCount(next.teams)} · {formatSkPlayerCountTotal(next.players)}
+                      {" · "}
+                      Odhad {formatEuroAmount(next.earned)}
+                    </div>
+                    {next.title && (
+                      <div className="text-brand-muted-light text-xs mt-0.5">{next.title}</div>
+                    )}
+                  </>
+                ) : (
+                  <div>Žiadny nadchádzajúci kvíz</div>
+                )}
                 <div className="text-brand-muted-light text-xs mt-0.5">
                   {e.leagueTable.length} v lige · {visibleResultsCount(e.pastResults)} kvízov
                 </div>

@@ -5,8 +5,12 @@ import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton"
 import { formatEventDateLabel, sortEventsForAdminOverview, type QuizEvent } from "@/lib/data";
 import { isExternalEvent, isValidStoredEvent } from "@/lib/event-normalize";
 import { getPollActiveFlagsBySlug } from "@/lib/poll-storage";
-import { formatEuroAmount, formatSkPlayerCountTotal } from "@/lib/registration-utils";
-import { eventHeadcountTotals } from "@/lib/quiz-headcounts";
+import {
+  formatEuroAmount,
+  formatSkPlayerCountTotal,
+  formatSkTeamCount,
+} from "@/lib/registration-utils";
+import { nextQuizRegistrationEstimate } from "@/lib/quiz-headcounts";
 import { getServerAdminContext } from "@/lib/admin-session-server";
 import { venueQuizLabel } from "@/lib/quiz-type";
 import { readAllEventsRaw, readRegistrations, type Registration } from "@/lib/storage";
@@ -68,8 +72,7 @@ export default async function AdminUdalostitPage() {
       <div className="space-y-4">
         {sortedEvents.map((e) => {
           const invalid = !isValidStoredEvent(e);
-          const totals = eventHeadcountTotals(e, registrations);
-          const onlyRegs = totals.fromRegistrations && !totals.fromResults;
+          const next = nextQuizRegistrationEstimate(e, registrations);
           return (
           <article
             key={e.slug}
@@ -138,24 +141,19 @@ export default async function AdminUdalostitPage() {
                 <div className="flex flex-col sm:flex-row lg:flex-col gap-0.5 sm:gap-3 lg:gap-1 lg:text-right">
                   {isExternalEvent(e) ? (
                     <span className="font-semibold text-brand-text">Externý odkaz — bez mudrc registrácií</span>
-                  ) : (
+                  ) : next.date ? (
                     <>
-                      <span>
-                        {totals.teams}{" "}
-                        {totals.teams === 1
-                          ? onlyRegs
-                            ? "registrovaný tím"
-                            : "tím"
-                          : onlyRegs
-                            ? "registrovaných tímov"
-                            : "tímov"}
-                      </span>
-                      <span>{formatSkPlayerCountTotal(totals.players)} celkom</span>
+                      <span>{formatSkTeamCount(next.teams)} na najbližší</span>
+                      <span>{formatSkPlayerCountTotal(next.players)}</span>
                       <span className="font-semibold text-brand-text">
-                        {onlyRegs ? "Predpokladaný príjem" : "Príjem"}{" "}
-                        {formatEuroAmount(totals.earned)}
+                        Odhad príjmu {formatEuroAmount(next.earned)}
                       </span>
+                      {next.title && (
+                        <span className="text-brand-muted-light text-xs">{next.title}</span>
+                      )}
                     </>
+                  ) : (
+                    <span className="font-semibold text-brand-text">Žiadny nadchádzajúci kvíz</span>
                   )}
                   <span className="text-brand-muted-light">
                     {(e.leagueTable ?? []).length} v lige · {visibleResultsCount(e.pastResults)} výsledkov
