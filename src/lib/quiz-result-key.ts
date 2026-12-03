@@ -36,7 +36,31 @@ export function findQuizResultIndex(results: PastResult[], param: string): numbe
   return results.findIndex((r) => matchesQuizParam(r, key));
 }
 
-/** Pri merge nikdy nestratime teams detail kvizu. */
+function teamsHavePlayers(teams: PastResult["teams"] | undefined): boolean {
+  return (teams ?? []).some((team) => Number(team.players) > 0);
+}
+
+function playerCountFromTeams(teams: PastResult["teams"] | undefined): number {
+  return (teams ?? []).reduce((sum, team) => {
+    const n = Number(team.players);
+    return sum + (Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
+  }, 0);
+}
+
+/** Prefer teams with saved player counts; otherwise prefer the newer write (b). */
+function pickMergedTeams(a?: PastResult, b?: PastResult): PastResult["teams"] {
+  const aTeams = a?.teams;
+  const bTeams = b?.teams;
+  const aPlayers = teamsHavePlayers(aTeams);
+  const bPlayers = teamsHavePlayers(bTeams);
+  if (bPlayers && !aPlayers) return bTeams;
+  if (aPlayers && !bPlayers) return aTeams;
+  if ((bTeams?.length ?? 0) > 0) return bTeams;
+  if ((aTeams?.length ?? 0) > 0) return aTeams;
+  return undefined;
+}
+
+/** Pri merge nikdy nestratime teams detail kvizu; hráči z posledného uloženia majú prednosť. */
 export function mergePastResults(local: PastResult[], server: PastResult[]): PastResult[] {
   const map = new Map<string, PastResult>();
 
@@ -47,18 +71,17 @@ export function mergePastResults(local: PastResult[], server: PastResult[]): Pas
       map.set(key, r);
       return;
     }
-    const pickTeams = (a?: PastResult, b?: PastResult) => {
-      const aLen = a?.teams?.length ?? 0;
-      const bLen = b?.teams?.length ?? 0;
-      if (bLen > aLen) return b?.teams;
-      if (aLen > bLen) return a?.teams;
-      return b?.teams ?? a?.teams;
-    };
+    const teams = pickMergedTeams(existing, r);
+    const fromTeams = playerCountFromTeams(teams);
+    const playerCount =
+      fromTeams > 0
+        ? fromTeams
+        : r.playerCount ?? existing.playerCount;
     map.set(key, {
       ...existing,
       ...r,
-      teams: pickTeams(existing, r),
-      playerCount: r.playerCount ?? existing.playerCount,
+      teams,
+      ...(playerCount && playerCount > 0 ? { playerCount } : {}),
       quizType: r.quizType?.trim() || existing.quizType,
     });
   };

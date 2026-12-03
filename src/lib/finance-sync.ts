@@ -12,7 +12,7 @@ import {
 } from "@/lib/pay-admin";
 import type { PayTeam } from "@/lib/pay-domain";
 import { isPayStagingEventSlug } from "@/lib/pay-storage";
-import { quizStatFromResult } from "@/lib/quiz-stats";
+import { quizStatFromResult } from "@/lib/quiz-headcounts";
 import { quizTypeOrDefault } from "@/lib/quiz-type";
 import {
   dedupeRegistrationsPreferNewest,

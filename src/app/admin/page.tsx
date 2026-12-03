@@ -5,7 +5,8 @@ import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton"
 import { formatEventDateLabel, sortEventsForAdminOverview } from "@/lib/data";
 import { mergeRegistrationsWithPayBookings } from "@/lib/pay-admin";
 import { readPayTeams, scrubStrayMockPayTeamsOffRealEvents } from "@/lib/pay-storage";
-import { estimatedEntryRevenue, formatEuroAmount, formatSkPlayerCountTotal, registrationTotalsForEvent } from "@/lib/registration-utils";
+import { formatEuroAmount, formatSkPlayerCountTotal } from "@/lib/registration-utils";
+import { eventHeadcountTotals } from "@/lib/quiz-headcounts";
 import { getServerAdminContext } from "@/lib/admin-session-server";
 import { venueQuizLabel } from "@/lib/quiz-type";
 import { readEvents, readRegistrations } from "@/lib/storage";
@@ -91,7 +92,15 @@ export default async function AdminDashboard() {
 
       <div className="space-y-3">
         {sortedEvents.map((e) => {
-          const regTotals = registrationTotalsForEvent(allRegistrations, e.slug, e.venue);
+          const totals = eventHeadcountTotals(e, allRegistrations);
+          const teamWord =
+            totals.teams === 1
+              ? totals.fromRegistrations && !totals.fromResults
+                ? "reg. tím"
+                : "tím"
+              : totals.fromRegistrations && !totals.fromResults
+                ? "reg. tímov"
+                : "tímov";
           return (
           <article
             key={e.slug}
@@ -123,11 +132,9 @@ export default async function AdminDashboard() {
               </Link>
               <div className="text-sm text-brand-muted shrink-0 text-right">
                 <div>
-                  {regTotals.teams}{" "}
-                  {regTotals.teams === 1 ? "reg. tím" : "reg. tímov"} ·{" "}
-                  {formatSkPlayerCountTotal(regTotals.players)}
+                  {totals.teams} {teamWord} · {formatSkPlayerCountTotal(totals.players)}
                   {" · "}
-                  {formatEuroAmount(estimatedEntryRevenue(e.entryFee, regTotals.players))}
+                  {formatEuroAmount(totals.earned)}
                 </div>
                 <div className="text-brand-muted-light text-xs mt-0.5">
                   {e.leagueTable.length} v lige · {visibleResultsCount(e.pastResults)} kvízov

@@ -11,6 +11,7 @@ export type RegistrationLike = {
   eventSlug?: string;
   venue?: string;
   players?: string | number;
+  quizDate?: string;
 };
 
 export type RegistrationSlotLike = {
