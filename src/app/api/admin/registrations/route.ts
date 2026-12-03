@@ -14,8 +14,8 @@ import {
   readPayTeams,
   scrubStrayMockPayTeamsOffRealEvents,
 } from "@/lib/pay-storage";
+import { dedupeRegistrationsPreferNewest } from "@/lib/registration-utils";
 import {
-  dedupeStoredRegistrations,
   deleteRegistrationById,
   deleteRegistrationsByIds,
   deleteRegistrationsForEvent,
@@ -38,12 +38,15 @@ export async function GET(req: NextRequest) {
   await scrubStrayMockPayTeamsOffRealEvents().catch((error) => {
     console.error("scrubStrayMockPayTeamsOffRealEvents failed:", error);
   });
-  // Collapse any leftover same-team duplicates (newest wins).
-  await dedupeStoredRegistrations().catch((error) => {
-    console.error("dedupeStoredRegistrations failed:", error);
-  });
 
-  const [{ registrations }, payTeams] = await Promise.all([readRegistrations(), readPayTeams()]);
+  // Read-only: never rewrite the registrations blob on GET.
+  // A previous destructive dedupe-on-load raced with public signup and dropped
+  // teams after the admin notification email had already been sent.
+  const [{ registrations: rawRegistrations }, payTeams] = await Promise.all([
+    readRegistrations(),
+    readPayTeams(),
+  ]);
+  const registrations = dedupeRegistrationsPreferNewest(rawRegistrations).kept;
   const slug = req.nextUrl.searchParams.get("slug");
   const venue = req.nextUrl.searchParams.get("venue");
   const quizDate = req.nextUrl.searchParams.get("quizDate") ?? req.nextUrl.searchParams.get("date");
