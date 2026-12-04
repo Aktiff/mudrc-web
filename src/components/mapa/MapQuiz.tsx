@@ -10,11 +10,16 @@ type Props = {
   dataset: MapDataset;
 };
 
+/** High-contrast map palette (independent of dark theme surfaces). */
 const mapaVars = {
-  "--mapa-idle": "var(--surface)",
-  "--mapa-stroke": "var(--border)",
-  "--mapa-correct": "#2f9e5d",
-  "--mapa-missed": "#6b7280",
+  "--mapa-bg": "#b8b8b4",
+  "--mapa-idle": "#ffffff",
+  "--mapa-idle-hover": "#e8e8e4",
+  "--mapa-stroke": "#000000",
+  "--mapa-correct": "#1f8a4c",
+  "--mapa-correct-hover": "#187a42",
+  "--mapa-missed": "#8a6a6a",
+  "--mapa-missed-hover": "#7a5a5a",
   "--mapa-reveal": "#d4aa00",
   "--mapa-wrong": "#c43c3c",
 } as CSSProperties;
@@ -30,6 +35,9 @@ export default function MapQuiz({ dataset }: Props) {
   const [index, setIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [states, setStates] = useState<Record<string, RegionState>>({});
+  const [correctNames, setCorrectNames] = useState<string[]>([]);
+  const [missedNames, setMissedNames] = useState<string[]>([]);
+  const [lastClicked, setLastClicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [finished, setFinished] = useState(false);
   const [started, setStarted] = useState(false);
@@ -49,6 +57,9 @@ export default function MapQuiz({ dataset }: Props) {
     setIndex(0);
     setCorrectCount(0);
     setStates({});
+    setCorrectNames([]);
+    setMissedNames([]);
+    setLastClicked(null);
     setBusy(false);
     setFinished(false);
     setStarted(true);
@@ -85,9 +96,14 @@ export default function MapQuiz({ dataset }: Props) {
     const current = states[regionId];
     if (current === "correct" || current === "missed") return;
 
+    const clicked = byId.get(regionId);
+    const targetRegion = byId.get(targetId);
+    setLastClicked(clicked?.name ?? regionId);
+
     setBusy(true);
     if (regionId === targetId) {
       setStates((prev) => ({ ...prev, [regionId]: "correct" }));
+      if (targetRegion) setCorrectNames((prev) => [...prev, targetRegion.name]);
       timerRef.current = window.setTimeout(() => {
         finishOrAdvance(index + 1, correctCount + 1);
       }, 280);
@@ -95,6 +111,7 @@ export default function MapQuiz({ dataset }: Props) {
     }
 
     // Zlá odpoveď = miss + posun ďalej (hry vždy dojdú do konca).
+    if (targetRegion) setMissedNames((prev) => [...prev, targetRegion.name]);
     setStates((prev) => ({
       ...prev,
       [regionId]: "flash-wrong",
@@ -118,6 +135,58 @@ export default function MapQuiz({ dataset }: Props) {
     if (s === "flash-wrong") return "var(--mapa-wrong)";
     return "var(--mapa-idle)";
   };
+
+  const regionClass = (id: string): string => {
+    const s = states[id] ?? "idle";
+    if (s === "correct") return "mapa-region mapa-region-correct";
+    if (s === "missed") return "mapa-region mapa-region-missed";
+    if (s === "reveal" || s === "flash-wrong") return "mapa-region";
+    return "mapa-region mapa-region-idle";
+  };
+
+  const feedbackPanel = (
+    <aside className="rounded-2xl border border-brand-border bg-brand-card p-4 sm:p-5 flex flex-col gap-4 min-h-0">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand-muted">Kliknuté</p>
+        <p className="mt-1 font-semibold text-brand-text text-lg leading-snug break-words">
+          {lastClicked ?? "—"}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 min-h-0 flex-1">
+        <div className="min-h-0 flex flex-col">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-2">
+            Správne ({correctNames.length})
+          </p>
+          <ul className="text-sm text-brand-text space-y-1 overflow-auto max-h-40 lg:max-h-64 pr-1">
+            {correctNames.length === 0 ? (
+              <li className="text-brand-muted-light">Zatiaľ nič</li>
+            ) : (
+              correctNames.map((name, i) => (
+                <li key={`ok-${i}-${name}`}>{name}</li>
+              ))
+            )}
+          </ul>
+        </div>
+        <div className="min-h-0 flex flex-col">
+          <p className="text-xs font-semibold uppercase tracking-wider text-red-700 dark:text-red-400 mb-2">
+            Zlé ({missedNames.length})
+          </p>
+          <ul className="text-sm text-brand-muted space-y-1 overflow-auto max-h-40 lg:max-h-64 pr-1">
+            {missedNames.length === 0 ? (
+              <li className="text-brand-muted-light">Zatiaľ nič</li>
+            ) : (
+              missedNames.map((name, i) => (
+                <li key={`bad-${i}-${name}`} className="line-through decoration-brand-muted-light">
+                  {name}
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      </div>
+    </aside>
+  );
 
   return (
     <div className="mapa-quiz" style={mapaVars}>
@@ -187,33 +256,38 @@ export default function MapQuiz({ dataset }: Props) {
         </div>
       ) : (
         <div className="max-w-6xl mx-auto px-2 sm:px-4 lg:px-8 py-4 sm:py-6">
-          <div className="rounded-2xl border border-brand-border bg-brand-card overflow-hidden touch-manipulation">
-            <svg
-              viewBox={dataset.viewBox}
-              className="w-full h-auto block select-none"
-              role="img"
-              aria-label={dataset.title}
-            >
-              {dataset.regions.map((region) => (
-                <path
-                  key={region.id}
-                  d={region.d}
-                  fill={fillFor(region.id)}
-                  stroke="var(--mapa-stroke)"
-                  strokeWidth={1}
-                  vectorEffect="non-scaling-stroke"
-                  className="cursor-pointer transition-[fill] duration-150 hover:brightness-110"
-                  style={{ touchAction: "manipulation" }}
-                  onClick={() => onRegionClick(region.id)}
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-4 lg:items-start">
+            <div className="lg:order-1 order-2">
+              <div className="rounded-2xl border border-brand-border overflow-hidden touch-manipulation bg-[var(--mapa-bg)]">
+                <svg
+                  viewBox={dataset.viewBox}
+                  className="w-full h-auto block select-none"
+                  role="img"
+                  aria-label={dataset.title}
                 >
-                  <title>{region.name}</title>
-                </path>
-              ))}
-            </svg>
+                  {dataset.regions.map((region) => (
+                    <path
+                      key={region.id}
+                      d={region.d}
+                      fill={fillFor(region.id)}
+                      stroke="var(--mapa-stroke)"
+                      strokeWidth={1.15}
+                      vectorEffect="non-scaling-stroke"
+                      className={`${regionClass(region.id)} cursor-pointer transition-[fill] duration-150`}
+                      style={{ touchAction: "manipulation" }}
+                      onClick={() => onRegionClick(region.id)}
+                    >
+                      <title>{region.name}</title>
+                    </path>
+                  ))}
+                </svg>
+              </div>
+              <p className="mt-3 text-center text-sm text-brand-muted px-2">
+                Ťukni na región. Zlá odpoveď = miss a ide sa ďalej.
+              </p>
+            </div>
+            <div className="lg:order-2 order-1 mb-3 lg:mb-0 lg:sticky lg:top-[9.5rem]">{feedbackPanel}</div>
           </div>
-          <p className="mt-3 text-center text-sm text-brand-muted px-2">
-            Ťukni na región. Zlá odpoveď = miss a ide sa ďalej.
-          </p>
         </div>
       )}
     </div>

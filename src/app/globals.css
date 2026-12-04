@@ -107,6 +107,19 @@
   .label {
     @apply block text-xs font-semibold text-brand-muted uppercase tracking-wider mb-1.5;
   }
+  /* Blind-map quiz: readable hover on white fills (not theme surface). */
+  .mapa-quiz .mapa-region-idle:hover,
+  .mapa-quiz .mapa-region-idle:active {
+    fill: var(--mapa-idle-hover) !important;
+  }
+  .mapa-quiz .mapa-region-correct:hover,
+  .mapa-quiz .mapa-region-correct:active {
+    fill: var(--mapa-correct-hover) !important;
+  }
+  .mapa-quiz .mapa-region-missed:hover,
+  .mapa-quiz .mapa-region-missed:active {
+    fill: var(--mapa-missed-hover) !important;
+  }
   .nav-scrolled {
     background: var(--nav-bg);
     backdrop-filter: blur(12px);
