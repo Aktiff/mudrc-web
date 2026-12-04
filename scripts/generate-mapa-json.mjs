@@ -20,8 +20,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   geoAlbers,
-  geoAzimuthalEqualArea,
   geoConicConformal,
+  geoConicEqualArea,
   geoMercator,
   geoPath,
 } from "d3-geo";
@@ -119,7 +119,7 @@ const SK_NAMES = {
   UZ: "Uzbekistan",
   VN: "Vietnam",
   YE: "Jemen",
-  // Africa
+  // Africa (Seterra / GeoGuessr vgp/3163 country set)
   AO: "Angola",
   BF: "Burkina Faso",
   BI: "Burundi",
@@ -130,6 +130,7 @@ const SK_NAMES = {
   CG: "Kongo",
   CI: "Pobrežie Slonoviny",
   CM: "Kamerun",
+  CV: "Kapverdy",
   DJ: "Džibutsko",
   DZ: "Alžírsko",
   EG: "Egypt",
@@ -143,6 +144,7 @@ const SK_NAMES = {
   GQ: "Rovníková Guinea",
   GW: "Guinea-Bissau",
   KE: "Keňa",
+  KM: "Komory",
   LR: "Libéria",
   LS: "Lesotho",
   LY: "Líbya",
@@ -150,6 +152,7 @@ const SK_NAMES = {
   MG: "Madagaskar",
   ML: "Mali",
   MR: "Mauritánia",
+  MU: "Maurícius",
   MW: "Malawi",
   MZ: "Mozambik",
   NA: "Namíbia",
@@ -162,6 +165,7 @@ const SK_NAMES = {
   SN: "Senegal",
   SO: "Somálsko",
   SS: "Južný Sudán",
+  ST: "Svätý Tomáš a Princov ostrov",
   SZ: "Eswatini",
   TD: "Čad",
   TG: "Togo",
@@ -245,30 +249,85 @@ const ASIA_EXCLUDE_NAMES = new Set([
 ]);
 const ASIA_EXCLUDE_IDS = new Set(["MO", "HK"]);
 
-const AFRICA_EXCLUDE = new Set(["Somaliland"]);
+/** Seterra “Africa: Countries” (55) — stable ISO ids. */
+const AFRICA_IDS = new Set([
+  "DZ", "AO", "BJ", "BW", "BF", "BI", "CM", "CV", "CF", "TD", "KM", "CD", "DJ",
+  "EG", "GQ", "ER", "SZ", "ET", "GA", "GH", "GN", "GW", "CI", "KE", "LS", "LR",
+  "LY", "MG", "MW", "ML", "MR", "MU", "MA", "MZ", "NA", "NE", "NG", "CG", "RW",
+  "SN", "SC", "SL", "SO", "ZA", "SS", "SD", "ST", "TZ", "GM", "TG", "TN", "UG",
+  "EH", "ZM", "ZW",
+]);
+
+/** Island states drawn in clickable insets (too small in true scale). */
+const AFRICA_INSET_IDS = new Set(["CV", "KM", "MU", "ST", "SC"]);
 
 function parseArgs(argv) {
-  const out = { countries: null, states: null };
+  const out = { countries: null, states: null, only: null };
   for (let i = 2; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--countries") out.countries = argv[++i];
     else if (a === "--states") out.states = argv[++i];
+    else if (a === "--only") out.only = argv[++i];
     else if (a === "--help" || a === "-h") out.help = true;
   }
   return out;
 }
 
+function cleanStr(value) {
+  if (value == null) return value;
+  if (typeof value !== "string") return value;
+  return value.replace(/\0/g, "").trim();
+}
+
 function isoOf(props) {
   // Keep Taiwan id stable with prior quiz data (Natural Earth 50m: ISO_A2=CN-TW, ISO_A2_EH=TW).
-  if (props.ADM0_A3 === "TWN" || props.NAME === "Taiwan" || props.ADMIN === "Taiwan") {
+  const adm0 = cleanStr(props.ADM0_A3);
+  const name = cleanStr(props.NAME);
+  const admin = cleanStr(props.ADMIN);
+  if (adm0 === "TWN" || name === "Taiwan" || admin === "Taiwan") {
     return "CN-TW";
   }
-  const raw = props.ISO_A2_EH || props.ISO_A2 || props.ADM0_A3;
+  const raw = cleanStr(props.ISO_A2_EH) || cleanStr(props.ISO_A2) || adm0;
   if (!raw || raw === "-99") {
-    if (props.ADM0_A3 && props.ADM0_A3 !== "-99") return props.ADM0_A3;
+    if (adm0 && adm0 !== "-99") return adm0;
     return null;
   }
   return raw;
+}
+
+/**
+ * Natural Earth / mapshaper GeoJSON uses RFC7946 winding (CCW exteriors).
+ * d3-geo expects the opposite on the sphere — reverse rings so fitExtent/path work.
+ */
+function rewindGeometry(geometry) {
+  if (!geometry) return geometry;
+  const rev = (ring) => ring.slice().reverse();
+  if (geometry.type === "Polygon") {
+    return { type: "Polygon", coordinates: geometry.coordinates.map(rev) };
+  }
+  if (geometry.type === "MultiPolygon") {
+    return {
+      type: "MultiPolygon",
+      coordinates: geometry.coordinates.map((poly) => poly.map(rev)),
+    };
+  }
+  return geometry;
+}
+
+/** Drop MultiPolygon parts whose ring centroid is south of minLat (e.g. ZA Prince Edward Is.). */
+function dropPartsSouthOf(geometry, minLat) {
+  if (!geometry || geometry.type !== "MultiPolygon") return geometry;
+  const kept = geometry.coordinates.filter((poly) => {
+    const ring = poly[0];
+    if (!ring?.length) return false;
+    let sy = 0;
+    for (const [, y] of ring) sy += y;
+    return sy / ring.length >= minLat;
+  });
+  if (!kept.length) return null;
+  return kept.length === 1
+    ? { type: "Polygon", coordinates: kept[0] }
+    : { type: "MultiPolygon", coordinates: kept };
 }
 
 function roundPath(d, digits = 0) {
@@ -668,69 +727,101 @@ function buildAsia(countriesFc) {
 }
 
 function buildAfrica(countriesFc) {
-  const width = 800;
-  const height = 820;
-  const AFRICA_BBOX = [-26, -37, 58, 38];
+  const width = 920;
+  const height = 1000;
 
-  const selected = [];
+  const byId = new Map();
   for (const f of countriesFc.features) {
     const props = f.properties;
     const id = isoOf(props);
-    const name = props.NAME || props.ADMIN;
-    if (!id) continue;
-    if (AFRICA_EXCLUDE.has(name) || AFRICA_EXCLUDE.has(props.ADMIN)) continue;
-    const isAfrica = props.CONTINENT === "Africa" || props.REGION_UN === "Africa";
-    if (!isAfrica) continue;
-    if (!SK_NAMES[id]) continue;
-
-    let geom = filterByCentroid(f.geometry, AFRICA_BBOX);
-    if (!geom) continue;
-    // France/Spain overseas already excluded by continent filter
-    selected.push({
+    if (!id || !AFRICA_IDS.has(id)) continue;
+    let geom = rewindGeometry(f.geometry);
+    // Drop ZA Prince Edward Islands so the school-map silhouette is not stretched south.
+    if (id === "ZA") geom = dropPartsSouthOf(geom, -35.5) || geom;
+    byId.set(id, {
       type: "Feature",
       properties: { ...props, _id: id },
       geometry: geom,
     });
   }
 
-  if (!selected.some((f) => f.properties._id === "EH")) {
+  const missing = [...AFRICA_IDS].filter((id) => !byId.has(id));
+  if (missing.length) {
+    throw new Error(`Africa missing countries: ${missing.join(", ")}`);
+  }
+  if (!byId.has("EH")) {
     throw new Error("Western Sahara (EH) missing from Africa selection");
   }
 
-  const proj = geoAzimuthalEqualArea()
-    .rotate([-20, 0])
+  const mainland = [...byId.values()].filter(
+    (f) => !AFRICA_INSET_IDS.has(f.properties._id),
+  );
+
+  // Africa Albers (conic equal-area) — familiar school / Seterra silhouette.
+  // Left margin: CV/ST insets. Right margin: KM/MU/SC insets (clear of Madagascar/Horn).
+  const mainProj = geoConicEqualArea()
+    .parallels([20, -23])
+    .rotate([-25, 0])
     .fitExtent(
       [
-        [16, 16],
-        [width - 16, height - 16],
+        [100, 28],
+        [width - 155, height - 28],
       ],
-      featureCollection(selected),
+      featureCollection(mainland),
     );
 
-  const regions = selected.map((f) => {
+  const regions = [];
+  for (const f of mainland) {
     const id = f.properties._id;
-    return {
+    regions.push({
       id,
-      name: SK_NAMES[id] || f.properties.NAME_EN || f.properties.NAME,
-      d: pathFromProjection(proj, f),
-    };
-  });
+      name: SK_NAMES[id] || cleanStr(f.properties.NAME_EN) || cleanStr(f.properties.NAME),
+      d: pathFromProjection(mainProj, f),
+    });
+  }
+
+  /** Inset boxes in ocean padding — large enough to click; stacked clear of mainland. */
+  const insets = [
+    { id: "CV", box: [[16, 240], [96, 345]] }, // Atlantic, west of Senegal
+    { id: "ST", box: [[28, 390], [108, 500]] }, // Gulf of Guinea strip
+    { id: "SC", box: [[790, 390], [904, 510]] }, // NE of Horn / Madagascar
+    { id: "KM", box: [[790, 560], [904, 680]] }, // east of Mozambique Channel
+    { id: "MU", box: [[790, 760], [904, 910]] }, // east of Madagascar
+  ];
+
+  for (const { id, box } of insets) {
+    const f = byId.get(id);
+    const proj = geoMercator().fitExtent(box, f);
+    regions.push({
+      id,
+      name: SK_NAMES[id],
+      d: pathFromProjection(proj, f, 1),
+    });
+  }
+
+  const out = sortRegions(regions.filter((r) => r.d));
+  if (out.length !== AFRICA_IDS.size) {
+    throw new Error(
+      `Africa region count ${out.length} !== expected ${AFRICA_IDS.size}`,
+    );
+  }
 
   return {
     id: "afrika",
     title: "Afrika – krajiny",
     viewBox: `0 0 ${width} ${height}`,
     attribution: "Natural Earth 50m (public domain)",
-    note: "Vrátane Západnej Sahary. Vynechaný Somaliland. Drobné ostrovné štáty mimo 50m dát nie sú zahrnuté.",
-    regions: sortRegions(regions.filter((r) => r.d)),
+    note: "55 krajín ako Seterra Africa: Countries. Vrátane Západnej Sahary. Kapverdy, Komory, Maurícius, Seychely a Svätý Tomáš sú v insetoch. Bez Somalilandu.",
+    regions: out,
   };
 }
 
 function main() {
   const args = parseArgs(process.argv);
   if (args.help || !args.countries || !args.states) {
-    console.log(`Usage: node scripts/generate-mapa-json.mjs --countries <geojson> --states <geojson>
-Natural Earth 50m admin_0 countries + admin_1 states/provinces (public domain).`);
+    console.log(`Usage: node scripts/generate-mapa-json.mjs --countries <geojson> --states <geojson> [--only usa|europa|azia|afrika]
+Natural Earth 50m admin_0 countries + admin_1 states/provinces (public domain).
+GeoJSON rings are rewound for d3-geo (spherical winding).`);
     process.exit(args.help ? 0 : 1);
   }
 
@@ -738,10 +829,11 @@ Natural Earth 50m admin_0 countries + admin_1 states/provinces (public domain).`
   const states = JSON.parse(fs.readFileSync(args.states, "utf8"));
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  writeDataset(buildUsa(states));
-  writeDataset(buildEurope(countries));
-  writeDataset(buildAsia(countries));
-  writeDataset(buildAfrica(countries));
+  const only = args.only;
+  if (!only || only === "usa") writeDataset(buildUsa(states));
+  if (!only || only === "europa") writeDataset(buildEurope(countries));
+  if (!only || only === "azia") writeDataset(buildAsia(countries));
+  if (!only || only === "afrika") writeDataset(buildAfrica(countries));
 }
 
 main();
