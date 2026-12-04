@@ -18,8 +18,8 @@ const mapaVars = {
   "--mapa-stroke": "#000000",
   "--mapa-correct": "#1f8a4c",
   "--mapa-correct-hover": "#187a42",
-  "--mapa-missed": "#8a6a6a",
-  "--mapa-missed-hover": "#7a5a5a",
+  "--mapa-missed": "#c43c3c",
+  "--mapa-missed-hover": "#a83232",
   "--mapa-reveal": "#d4aa00",
   "--mapa-wrong": "#c43c3c",
 } as CSSProperties;
@@ -276,9 +276,7 @@ export default function MapQuiz({ dataset }: Props) {
                       className={`${regionClass(region.id)} cursor-pointer transition-[fill] duration-150`}
                       style={{ touchAction: "manipulation" }}
                       onClick={() => onRegionClick(region.id)}
-                    >
-                      <title>{region.name}</title>
-                    </path>
+                    />
                   ))}
                 </svg>
               </div>
