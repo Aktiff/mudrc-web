@@ -19,6 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/kvizy`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITE_URL}/liga`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/mapa`, lastModified: now, changeFrequency: "monthly", priority: 0.65 },
+    { url: `${SITE_URL}/roll`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/mapa/usa`, lastModified: now, changeFrequency: "monthly", priority: 0.55 },
     { url: `${SITE_URL}/mapa/europa`, lastModified: now, changeFrequency: "monthly", priority: 0.55 },
     { url: `${SITE_URL}/mapa/azia`, lastModified: now, changeFrequency: "monthly", priority: 0.55 },
