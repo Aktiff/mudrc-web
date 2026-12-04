@@ -466,8 +466,10 @@ function QuestionContent({
   const imageWithOptions = showImage && options.length > 0;
   const imageFocusedLayout = imageHero || imageWithOptions;
 
+  // Solid base color under the gradient so grid/backdrop never shows through; extra py keeps
+  // multi-line answers clear of any stage chrome that used to overlay this panel.
   const answerBoxClass =
-    "shrink-0 px-6 sm:px-10 py-5 sm:py-6 rounded-2xl bg-gradient-to-br from-[#f0c800] to-[#e6b800] text-black text-center w-full max-w-full shadow-[0_20px_60px_rgba(240,200,0,0.25)]";
+    "relative z-[1] isolate shrink-0 px-6 sm:px-10 py-6 sm:py-8 rounded-2xl bg-[#f0c800] bg-gradient-to-br from-[#f0c800] to-[#e6b800] text-black text-center w-full max-w-full overflow-visible shadow-[0_20px_60px_rgba(240,200,0,0.25)]";
 
   const audioBlock = question.audioUrl?.trim() ? (
       <VolumeAudio
@@ -547,7 +549,7 @@ function QuestionContent({
           <MathText
             as="p"
             text={fixSlovakLineBreaks(question.answer)}
-            className={`font-sans font-bold tracking-normal break-words normal-case ${
+            className={`relative font-sans font-bold tracking-normal break-words normal-case leading-[1.45] py-[0.12em] ${
               question.isMatchQuestion ? "text-left" : ""
             }`}
             style={question.isMatchQuestion ? matchAnswerStyle(question.answer) : ANSWER_TEXT_STYLE}
@@ -567,7 +569,7 @@ function QuestionContent({
                     : "")
               ) || "—"
             }
-            className="font-sans font-bold tracking-normal break-words normal-case"
+            className="relative font-sans font-bold tracking-normal break-words normal-case leading-[1.45] py-[0.12em]"
             style={ANSWER_TEXT_STYLE}
           />
         </div>
@@ -1518,9 +1520,10 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
         />
       )}
 
+      {/* In-flow chrome (not absolute) so the bar never paints through answer text. */}
       {!isFullscreen && (
-        <div className="absolute bottom-0 inset-x-0 z-20">
-          <div className="h-1 bg-white/10 mx-4 sm:mx-8 mb-4 sm:mb-5 rounded-full overflow-hidden pointer-events-none">
+        <div className="relative z-20 shrink-0 w-full px-4 sm:px-8 pb-4 sm:pb-5 pt-2 pointer-events-none">
+          <div className="h-1 bg-white/10 rounded-full overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-[#f0c800] to-[#ffd54f] transition-all duration-300 ease-out rounded-full"
               style={{ width: `${progress}%` }}
