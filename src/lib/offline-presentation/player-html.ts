@@ -65,7 +65,7 @@ button,select{font:inherit}
 .opt .ltr{font-family:BebasNeue,Impact,sans-serif;font-size:clamp(2.5rem,6vmin,5.5rem);color:#f0c800;width:4.5rem;flex-shrink:0}
 .opt.ok .ltr{color:rgba(0,0,0,.7)}
 .opt .txt{flex:1;min-width:0;font-weight:600;font-size:clamp(1.6rem,4.5vmin,4rem);line-height:1.45;text-align:left}
-.answer{width:100%;border-radius:1rem;padding:1.2rem 1.8rem;background:linear-gradient(135deg,#f0c800,#e6b800);color:#000;text-align:center;font-weight:700;font-size:clamp(1.8rem,5vmin,4.5rem);line-height:1.45;box-shadow:0 20px 60px rgba(240,200,0,.25);white-space:pre-line}
+.answer{position:relative;z-index:1;isolation:isolate;width:100%;border-radius:1rem;padding:1.5rem 1.8rem;background-color:#f0c800;background-image:linear-gradient(135deg,#f0c800,#e6b800);color:#000;text-align:center;font-weight:700;font-size:clamp(1.8rem,5vmin,4.5rem);line-height:1.45;box-shadow:0 20px 60px rgba(240,200,0,.25);white-space:pre-line;overflow:visible}
 .match{display:grid;grid-template-columns:1fr 1fr;gap:1rem;width:100%}
 .match .col{display:flex;flex-direction:column;gap:.75rem;min-width:0}
 .match .card{display:flex;align-items:center;gap:.75rem;border-radius:1rem;border:3px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);padding:.85rem 1.1rem}
