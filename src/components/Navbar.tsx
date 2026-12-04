@@ -7,6 +7,7 @@ import ThemeToggle from "./ThemeToggle";
 const links = [
   { href: "/#kvizy", label: "Kvízy" },
   { href: "/liga", label: "Liga" },
+  { href: "/mapa", label: "Mapa" },
   { href: "/#ako-to-funguje", label: "Ako to funguje?" },
   { href: "/podniky", label: "Pre podniky" },
 ];
