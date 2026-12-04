@@ -6,7 +6,10 @@ import Navbar from "@/components/Navbar";
 
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const hide = pathname.startsWith("/zasadacie") || pathname.startsWith("/pay");
+  const hide =
+    pathname.startsWith("/zasadacie") ||
+    pathname.startsWith("/pay") ||
+    pathname.startsWith("/tipy");
   return (
     <>
       {hide ? null : <Navbar />}
