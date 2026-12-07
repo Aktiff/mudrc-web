@@ -79,9 +79,14 @@ export function normalizePollOptions(options: string[]): string[] {
 }
 
 export function normalizeTeamName(name: string): string {
-  return name.trim().replace(/\s+/g, " ");
+  return name
+    .trim()
+    // „Birell / Tankisti“ a „Birell/Tankisti“ sú ten istý zápis.
+    .replace(/\s*([/|])\s*/g, "$1")
+    .replace(/\s+/g, " ");
 }
 
+/** Stabilný kľúč identity názvu (malé písmená, zjednotené medzery okolo / a |). */
 export function teamKey(name: string): string {
   return normalizeTeamName(name).toLowerCase();
 }

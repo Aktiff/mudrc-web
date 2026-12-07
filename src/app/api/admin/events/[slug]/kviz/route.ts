@@ -25,6 +25,7 @@ import {
   updateEvents,
   upsertStoredQuiz,
 } from "@/lib/storage";
+import { readTeamLinkRecords } from "@/lib/venue-teams";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,11 +66,15 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
         { status: 403 }
       );
     }
-    const [storedQuizzes, { events }] = await Promise.all([readAllStoredQuizzes(), readAllEventsRaw()]);
+    const [storedQuizzes, { events }, linkedTeams] = await Promise.all([
+      readAllStoredQuizzes(),
+      readAllEventsRaw(),
+      readTeamLinkRecords(),
+    ]);
     const usages = buildQuizUsageMap(storedQuizzes, events).get(normalizedLibraryQuizId!) ?? [];
     const played = collectPlayedTeamNames(usages);
     const teamNames = sorted.map((team) => team.name.trim()).filter(Boolean);
-    const conflicts = getConflictingTeams(played, teamNames);
+    const conflicts = getConflictingTeams(played, teamNames, linkedTeams);
     if (conflicts.length) {
       return NextResponse.json(
         {

@@ -24,6 +24,7 @@ import {
 } from "@/lib/admin-permissions";
 import { moderatorCanAccessQuiz } from "@/lib/moderator-grants";
 
+import { readTeamLinkRecords } from "@/lib/venue-teams";
 import {
   deleteStoredQuiz,
   readAllEventsRaw,
@@ -393,14 +394,18 @@ export async function PATCH(req: NextRequest, { params }: { params: { slug: stri
         { status: 403 }
       );
     }
-    const [storedQuizzes, { events }] = await Promise.all([readAllStoredQuizzes(), readAllEventsRaw()]);
+    const [storedQuizzes, { events }, linkedTeams] = await Promise.all([
+      readAllStoredQuizzes(),
+      readAllEventsRaw(),
+      readTeamLinkRecords(),
+    ]);
     const usages =
       buildQuizUsageMap(storedQuizzes, events, { eventSlug: params.slug, quizResultId: quizId }).get(
         normalizedLibraryQuizId!
       ) ?? [];
     const played = collectPlayedTeamNames(usages);
     const teamNames = (existing.result.teams ?? []).map((team) => team.teamName.trim()).filter(Boolean);
-    const conflicts = getConflictingTeams(played, teamNames);
+    const conflicts = getConflictingTeams(played, teamNames, linkedTeams);
     if (conflicts.length) {
       return NextResponse.json(
         {

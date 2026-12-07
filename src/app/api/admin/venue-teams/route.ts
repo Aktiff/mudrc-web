@@ -4,6 +4,7 @@ import {
   addVenueTeamPhone,
   deleteVenueTeam,
   linkVenueTeams,
+  listCompoundAliasSuggestions,
   mergeLinkedTeamLeague,
   readVenueTeams,
   renameLeagueGroup,
@@ -23,7 +24,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Neautorizované" }, { status: 401 });
   }
   const teams = await readVenueTeams();
-  return NextResponse.json({ teams }, { headers: NO_STORE });
+  return NextResponse.json(
+    { teams, aliasSuggestions: listCompoundAliasSuggestions(teams) },
+    { headers: NO_STORE }
+  );
 }
 
 export async function POST(req: NextRequest) {
