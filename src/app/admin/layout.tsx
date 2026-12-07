@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Armchair, BarChart3, Calendar, ClipboardList, LayoutDashboard, LogOut, MonitorPlay, ShieldCheck, Users } from "lucide-react";
+import { Armchair, BarChart3, Calendar, ClipboardList, LayoutDashboard, LogOut, MonitorPlay, Phone, ShieldCheck, Users } from "lucide-react";
 import { MediaVolumeHint } from "@/components/VolumeMedia";
 import { useAdminSession } from "@/hooks/useAdminSession";
 
@@ -24,6 +24,7 @@ const ownerNavItems = [
   },
   { href: "/admin/statistiky", label: "Štatistiky", icon: BarChart3, exact: false },
   { href: "/admin/registracie", label: "Registrácie", icon: ClipboardList, exact: false },
+  { href: "/admin/kontakty", label: "Kontakty", icon: Phone, exact: false },
   { href: "/admin/timy", label: "Tímy", icon: Users, exact: false },
   {
     href: "/admin/zasadacie",
