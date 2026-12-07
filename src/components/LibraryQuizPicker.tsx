@@ -141,11 +141,20 @@ export default function LibraryQuizPicker({
       type="button"
       role="option"
       aria-selected={value === option.id}
-      onClick={() => pick(option.id)}
+      disabled={!canUse}
+      title={
+        canUse
+          ? undefined
+          : `Tieto tímy už hrali tento kvíz: ${(option.conflictingTeams ?? []).join(", ") || "konflikt"}`
+      }
+      onClick={() => {
+        if (!canUse) return;
+        pick(option.id);
+      }}
       className={`block w-full text-left px-3 py-2 text-sm ${
         canUse
           ? "bg-green-700 text-green-50 font-semibold hover:bg-green-600"
-          : "text-brand-text hover:bg-brand-hover"
+          : "text-brand-muted opacity-70 cursor-not-allowed"
       } ${value === option.id ? "ring-1 ring-inset ring-brand-orange" : ""}`}
     >
       {libraryOptionLabel(option, hasTeams)}

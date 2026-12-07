@@ -15,6 +15,14 @@ export type LeagueMergeGroup = {
   displayName: string;
 };
 
+export type CompoundAliasSuggestion = {
+  compoundName: string;
+  compoundVenue?: string;
+  partNames: string[];
+  partVenues: string[];
+  reason: string;
+};
+
 function namesForLink(teams: TeamLinkRecord[], linkId: string): string[] {
   const names: string[] = [];
   const seen = new Set<string>();
@@ -58,26 +66,99 @@ export function expandLinkedTeamNames(names: string[], teams: TeamLinkRecord[]):
   return out;
 }
 
+function identityKeysForNames(names: string[], teams: TeamLinkRecord[]): Set<string> {
+  return new Set(expandLinkedTeamNames(names, teams).map((name) => teamKey(name)).filter(Boolean));
+}
+
 /** Názvy z aktuálneho večera, ktoré už kvíz hrali samy alebo pod prepojeným menom. */
 export function describeQuizConflicts(
   playedNames: string[],
   filterTeams: string[],
-  teams: TeamLinkRecord[]
+  teams: TeamLinkRecord[] = []
 ): string[] {
   const groups = groupByName(teams);
-  const playedKeys = new Set(expandLinkedTeamNames(playedNames, teams).map((name) => teamKey(name)));
-  const playedDirect = new Set(playedNames.map((name) => teamKey(name)));
+  const playedKeys = identityKeysForNames(playedNames, teams);
+  const playedDirect = new Set(playedNames.map((name) => teamKey(name)).filter(Boolean));
   const labels: string[] = [];
   const seen = new Set<string>();
 
   for (const team of filterTeams) {
     const key = teamKey(team);
-    if (!playedKeys.has(key) || seen.has(key)) continue;
+    if (!key || seen.has(key)) continue;
+    const filterKeys = identityKeysForNames([team], teams);
+    const hits = Array.from(filterKeys).some((aliasKey) => playedKeys.has(aliasKey));
+    if (!hits) continue;
     seen.add(key);
-    const aliases = (groups.get(key) ?? []).filter((name) => teamKey(name) !== key && playedDirect.has(teamKey(name)));
+    const aliases = (groups.get(key) ?? []).filter(
+      (name) => teamKey(name) !== key && playedDirect.has(teamKey(name))
+    );
     labels.push(aliases.length ? `${team} (ako ${aliases.join(", ")})` : team);
   }
   return labels;
+}
+
+/**
+ * Návrhy na manuálne prepojenie: zložený názov „A/B“ a samostatné „A“ / „B“.
+ * Nezlúčime automaticky — len pre admina / rozhodnutie Ľuboša.
+ */
+export function suggestCompoundAliasLinks(teams: TeamLinkRecord[]): CompoundAliasSuggestion[] {
+  const byKey = new Map<string, TeamLinkRecord[]>();
+  for (const team of teams) {
+    const name = team.teamName.trim();
+    const key = teamKey(name);
+    if (!key) continue;
+    const bucket = byKey.get(key) ?? [];
+    bucket.push(team);
+    byKey.set(key, bucket);
+  }
+
+  const suggestions: CompoundAliasSuggestion[] = [];
+  const seen = new Set<string>();
+
+  for (const team of teams) {
+    const compound = team.teamName.trim();
+    const compoundKey = teamKey(compound);
+    if (!compoundKey.includes("/")) continue;
+    const parts = compound
+      .split("/")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (parts.length < 2) continue;
+
+    const linkedKeys = new Set(
+      expandLinkedTeamNames([compound], teams).map((name) => teamKey(name)).filter(Boolean)
+    );
+    const unmatched: TeamLinkRecord[] = [];
+    for (const part of parts) {
+      const partKey = teamKey(part);
+      if (!partKey || linkedKeys.has(partKey)) continue;
+      const matches = byKey.get(partKey) ?? [];
+      for (const match of matches) {
+        if (teamKey(match.teamName) === compoundKey) continue;
+        unmatched.push(match);
+      }
+    }
+    if (!unmatched.length) continue;
+
+    const partNames = Array.from(
+      new Set(unmatched.map((entry) => entry.teamName.trim()).filter(Boolean))
+    );
+    const signature = `${compoundKey}::${partNames.map((name) => teamKey(name)).sort().join("+")}`;
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+
+    suggestions.push({
+      compoundName: compound,
+      compoundVenue: team.venue?.trim() || undefined,
+      partNames,
+      partVenues: Array.from(
+        new Set(unmatched.map((entry) => entry.venue?.trim()).filter((venue): venue is string => Boolean(venue)))
+      ),
+      reason: "Zložený názov a samostatné časti — potvrď, či ide o ten istý tím.",
+    });
+  }
+
+  return suggestions.sort((a, b) => a.compoundName.localeCompare(b.compoundName, "sk"));
 }
 
 /** Skupiny, ktorých body patria v lige do jedného riadku. */

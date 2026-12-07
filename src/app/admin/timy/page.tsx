@@ -14,6 +14,7 @@ import {
   hasUnifiablePhones,
   type VenueTeam,
 } from "@/lib/venue-team-contact";
+import type { CompoundAliasSuggestion } from "@/lib/team-links";
 
 type RegistrationLite = {
   eventSlug?: string;
@@ -86,6 +87,7 @@ type CitySection = {
 
 export default function VenueTeamsPage() {
   const [teams, setTeams] = useState<VenueTeam[]>([]);
+  const [aliasSuggestions, setAliasSuggestions] = useState<CompoundAliasSuggestion[]>([]);
   const [events, setEvents] = useState<QuizEvent[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationLite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,12 +100,14 @@ export default function VenueTeamsPage() {
   const [linkQuery, setLinkQuery] = useState("");
   const [linkError, setLinkError] = useState("");
   const [linkingBusy, setLinkingBusy] = useState(false);
+  const [suggestionError, setSuggestionError] = useState("");
+  const [suggestionBusy, setSuggestionBusy] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
     Promise.all([
       fetch(`/api/admin/venue-teams?_=${Date.now()}`, { cache: "no-store", credentials: "same-origin" }).then((r) =>
-        r.ok ? r.json() : { teams: [] }
+        r.ok ? r.json() : { teams: [], aliasSuggestions: [] }
       ),
       fetch(`/api/admin/events?_=${Date.now()}`, { cache: "no-store", credentials: "same-origin" }).then((r) =>
         r.ok ? r.json() : { events: [] }
@@ -114,6 +118,7 @@ export default function VenueTeamsPage() {
     ])
       .then(([teamData, eventData, regData]) => {
         setTeams(teamData.teams ?? []);
+        setAliasSuggestions(teamData.aliasSuggestions ?? []);
         setEvents(eventData.events ?? []);
         setRegistrations(regData.registrations ?? []);
       })
@@ -260,8 +265,49 @@ export default function VenueTeamsPage() {
       setLinkingId(null);
       setLinkMode("quiz");
       setLinkQuery("");
+      load();
     } finally {
       setLinkingBusy(false);
+    }
+  };
+
+  const applyAliasSuggestion = async (suggestion: CompoundAliasSuggestion) => {
+    const compound =
+      teams.find((team) => teamKey(team.teamName) === teamKey(suggestion.compoundName)) ??
+      teams.find((team) => team.teamName.trim() === suggestion.compoundName.trim());
+    if (!compound) {
+      setSuggestionError(`Nenašiel sa záznam pre „${suggestion.compoundName}“.`);
+      return;
+    }
+    const parts = suggestion.partNames
+      .map((name) => teams.find((team) => teamKey(team.teamName) === teamKey(name)))
+      .filter((team): team is VenueTeam => Boolean(team));
+    if (!parts.length) {
+      setSuggestionError("Nenašli sa samostatné časti na prepojenie.");
+      return;
+    }
+    setSuggestionBusy(suggestion.compoundName);
+    setSuggestionError("");
+    try {
+      let currentTeams = teams;
+      for (const part of parts) {
+        const res = await fetch("/api/admin/venue-teams", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "link", teamId: compound.id, otherTeamId: part.id }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setSuggestionError(data.error ?? "Prepojenie sa nepodarilo uložiť.");
+          return;
+        }
+        currentTeams = data.teams ?? currentTeams;
+      }
+      setTeams(currentTeams);
+      load();
+    } finally {
+      setSuggestionBusy(null);
     }
   };
 
@@ -523,11 +569,45 @@ export default function VenueTeamsPage() {
   return (
     <div className="w-full min-w-0">
       <h1 className="font-display text-4xl text-brand-text tracking-wide mb-1">Tímy</h1>
-      <p className="text-brand-muted text-sm mb-2">Sú tu aj tímy z aktuálnych registrácií, nielen zo starých kvízov. Prepojené názvy sú tí istí ľudia a nedostanú dvakrát ten istý kvíz. Úplné prepojenie navyše sčíta ich body v lige do jedného tímu.</p>
+      <p className="text-brand-muted text-sm mb-2">Sú tu aj tímy z aktuálnych registrácií, nielen zo starých kvízov. Prepojené názvy sú tí istí ľudia a nedostanú dvakrát ten istý kvíz (aj naprieč podnikmi). Úplné prepojenie navyše sčíta ich body v lige do jedného tímu.</p>
       <p className="text-brand-muted text-xs mb-6">
         Uloží sa názov tímu a telefón tak, ako ho napísali. Prázdne pole a samé nuly sa nepridajú. Ďalšie číslo pri
-        novej registrácii sa k tímu pridá. Číslo, ktoré zistíš neskôr, doplníš priamo pri tíme.
+        novej registrácii sa k tímu pridá. Číslo, ktoré zistíš neskôr, doplníš priamo pri tíme. Rovnaký telefón
+        prepojí aliasy automaticky; zložené názvy typu A/B treba potvrdiť nižšie.
       </p>
+      {!loading && aliasSuggestions.length > 0 ? (
+        <div className="mb-8 rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-4 space-y-3">
+          <p className="text-sm font-semibold text-brand-text">Navrhované prepojenia</p>
+          <p className="text-xs text-brand-muted">
+            Zložený názov a samostatné časti vyzerajú ako jeden tím, ale bez spoločného telefónu ich nezlučujeme
+            automaticky. Potvrď len tie, o ktorých vieš, že sú tí istí ľudia.
+          </p>
+          {aliasSuggestions.map((suggestion) => (
+            <div
+              key={`${suggestion.compoundName}:${suggestion.partNames.join("|")}`}
+              className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between rounded-xl border border-brand-border bg-brand-card px-3 py-3"
+            >
+              <div className="min-w-0 text-sm text-brand-text">
+                <span className="font-semibold">{suggestion.compoundName}</span>
+                {suggestion.compoundVenue ? (
+                  <span className="text-brand-muted"> ({suggestion.compoundVenue})</span>
+                ) : null}
+                <span className="text-brand-muted"> ↔ </span>
+                <span>{suggestion.partNames.join(", ")}</span>
+              </div>
+              <button
+                type="button"
+                disabled={suggestionBusy === suggestion.compoundName}
+                onClick={() => void applyAliasSuggestion(suggestion)}
+                className="text-sm font-semibold px-3 py-2 rounded-xl bg-brand-orange text-black disabled:opacity-50 shrink-0"
+              >
+                {suggestionBusy === suggestion.compoundName ? "Prepojujem..." : "Prepojiť pre kvízy"}
+              </button>
+            </div>
+          ))}
+          {suggestionError ? <p className="text-sm text-red-600">{suggestionError}</p> : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3 mb-8">
         <input
           className="input text-sm max-w-xs"

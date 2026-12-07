@@ -3,14 +3,16 @@ import path from "path";
 import { randomUUID } from "crypto";
 import {
   optionalReadBlob,
+  readAllStoredQuizzes,
   readArchivedRegistrations,
   readRegistrations,
   shouldWriteBlob,
   type Registration,
+  type StoredQuiz,
 } from "@/lib/storage";
 import { readAppStorageBlob, readAppStorageBlobHistory, writeAppStorageBlob } from "@/lib/blob-app-storage";
 import { replaceTeamLabel, teamKey as nameKey } from "@/lib/poll";
-import type { TeamLinkRecord } from "@/lib/team-links";
+import { suggestCompoundAliasLinks, type TeamLinkRecord } from "@/lib/team-links";
 import {
   extractTeamPhones,
   phoneIdentityKey,
@@ -20,14 +22,17 @@ import {
 } from "@/lib/venue-team-contact";
 
 export type { VenueTeam } from "@/lib/venue-team-contact";
+export type { CompoundAliasSuggestion } from "@/lib/team-links";
 
 const BLOB_NAME = "venue-teams";
 const LEGACY_BLOB_KEY = "mudrc/venue-teams.json";
 const localPath = path.join(process.cwd(), "src/data/venue-teams.local.json");
 
 const PHONE_RECOVERY = 1;
+/** 1 = zjednotenie kľúčov názvov + auto-link podľa spoločného telefónu. */
+const IDENTITY_RECOVERY = 1;
 
-type Store = { teams: VenueTeam[]; phoneRecovery?: number };
+type Store = { teams: VenueTeam[]; phoneRecovery?: number; identityRecovery?: number };
 
 function digitKey(value: string): string {
   return phoneIdentityKey(value) ?? value.replace(/\D/g, "");
@@ -45,6 +50,7 @@ function readLocal(): Store {
     return {
       teams: Array.isArray(data.teams) ? data.teams : [],
       phoneRecovery: data.phoneRecovery,
+      identityRecovery: data.identityRecovery,
     };
   } catch {
     return { teams: [] };
@@ -57,7 +63,15 @@ function writeLocal(store: Store) {
 
 function asStore(data: Store | null | undefined): Store | null {
   if (!data || !Array.isArray(data.teams)) return null;
-  return { teams: data.teams, phoneRecovery: data.phoneRecovery };
+  return {
+    teams: data.teams,
+    phoneRecovery: data.phoneRecovery,
+    identityRecovery: data.identityRecovery,
+  };
+}
+
+function storeMeta(store: Store): Pick<Store, "phoneRecovery" | "identityRecovery"> {
+  return { phoneRecovery: store.phoneRecovery, identityRecovery: store.identityRecovery };
 }
 
 async function loadStore(): Promise<Store> {
@@ -106,6 +120,148 @@ function samePhones(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((phone, index) => phone === right[index]);
 }
 
+/** Zloží riadky, ktoré po silnejšom teamKey spadnú na ten istý podnik + názov. */
+function collapseDuplicateNameKeys(teams: VenueTeam[], now: string): VenueTeam[] {
+  const merged = new Map<string, VenueTeam>();
+  for (const team of teams) {
+    const key = teamKey(team.eventSlug, team.venue, team.teamName);
+    const prev = merged.get(key);
+    if (!prev) {
+      merged.set(key, team);
+      continue;
+    }
+    merged.set(key, {
+      ...prev,
+      phones: mergePhones(prev.phones, team.phones),
+      linkId: prev.linkId || team.linkId,
+      leagueMerge: prev.leagueMerge || team.leagueMerge || undefined,
+      leagueName: prev.leagueName || team.leagueName,
+      teamName: prev.teamName.trim() || team.teamName.trim(),
+      updatedAt: now,
+    });
+  }
+  return Array.from(merged.values());
+}
+
+/**
+ * Prepojí záznamy so spoločným telefónom (quiz linkId).
+ * Nezahŕňa ligové zlúčenie — to ostáva manuálne / full merge.
+ */
+function autoLinkTeamsBySharedPhones(teams: VenueTeam[], now: string): { teams: VenueTeam[]; changed: boolean } {
+  const parent = new Map<string, string>();
+  const find = (id: string): string => {
+    const current = parent.get(id) ?? id;
+    if (current === id) return id;
+    const root = find(current);
+    parent.set(id, root);
+    return root;
+  };
+  const unite = (a: string, b: string) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+
+  for (const team of teams) parent.set(team.id, team.id);
+
+  const byExistingLink = new Map<string, string[]>();
+  for (const team of teams) {
+    const linkId = team.linkId?.trim();
+    if (!linkId) continue;
+    const bucket = byExistingLink.get(linkId) ?? [];
+    bucket.push(team.id);
+    byExistingLink.set(linkId, bucket);
+  }
+  for (const ids of Array.from(byExistingLink.values())) {
+    for (let i = 1; i < ids.length; i++) unite(ids[0], ids[i]);
+  }
+
+  // Spoločný telefón = dôkaz identity najmä naprieč podnikmi.
+  // V tom istom podniku môžu dve rôzne tímy zadať rovnaký kontakt — to nechávame na admina.
+  const byPhone = new Map<string, VenueTeam[]>();
+  for (const team of teams) {
+    const seenOnTeam = new Set<string>();
+    for (const phone of team.phones) {
+      const key = phoneIdentityKey(phone);
+      if (!key || seenOnTeam.has(key)) continue;
+      seenOnTeam.add(key);
+      const bucket = byPhone.get(key) ?? [];
+      bucket.push(team);
+      byPhone.set(key, bucket);
+    }
+  }
+  for (const group of Array.from(byPhone.values())) {
+    const byVenue = new Map<string, VenueTeam[]>();
+    for (const team of group) {
+      const venueKey = team.venue.trim().toLowerCase() || team.eventSlug.trim().toLowerCase() || team.id;
+      const bucket = byVenue.get(venueKey) ?? [];
+      bucket.push(team);
+      byVenue.set(venueKey, bucket);
+    }
+    if (byVenue.size < 2) continue;
+    const ids = Array.from(new Set(group.map((team) => team.id)));
+    for (let i = 1; i < ids.length; i++) unite(ids[0], ids[i]);
+  }
+
+  const membersByRoot = new Map<string, VenueTeam[]>();
+  for (const team of teams) {
+    const root = find(team.id);
+    const bucket = membersByRoot.get(root) ?? [];
+    bucket.push(team);
+    membersByRoot.set(root, bucket);
+  }
+
+  const rootToLink = new Map<string, string>();
+  for (const [root, members] of Array.from(membersByRoot.entries())) {
+    if (members.length < 2) continue;
+    const existing = members.map((team) => team.linkId?.trim()).find(Boolean);
+    rootToLink.set(root, existing || randomUUID());
+  }
+
+  let changed = false;
+  const next = teams.map((team) => {
+    const linkId = rootToLink.get(find(team.id));
+    if (!linkId) return team;
+    if (team.linkId === linkId) return team;
+    changed = true;
+    return { ...team, linkId, updatedAt: now };
+  });
+
+  return { teams: changed ? normalizeLeagueGroups(next) : teams, changed };
+}
+
+function findTeamForEventName(teams: VenueTeam[], eventSlug: string, teamName: string): VenueTeam | undefined {
+  const key = nameKey(teamName);
+  if (!eventSlug || !key) return undefined;
+  return teams.find((team) => team.eventSlug === eventSlug && nameKey(team.teamName) === key);
+}
+
+function ingestQuizTeams(teams: VenueTeam[], quizzes: StoredQuiz[], now: string): VenueTeam[] {
+  const next = [...teams];
+  let changed = false;
+
+  for (const quiz of quizzes) {
+    const eventSlug = quiz.eventSlug?.trim() ?? "";
+    if (!eventSlug) continue;
+    for (const row of quiz.teams ?? []) {
+      const teamName = row.teamName?.trim() ?? "";
+      if (!teamName) continue;
+      if (findTeamForEventName(next, eventSlug, teamName)) continue;
+      next.push({
+        id: randomUUID(),
+        eventSlug,
+        venue: "",
+        teamName,
+        phones: [],
+        updatedAt: now,
+      });
+      changed = true;
+    }
+  }
+
+  return changed ? next : teams;
+}
+
 export async function rememberTeamsFromRegistrations(regs: Registration[]): Promise<VenueTeam[]> {
   const store = await loadStore();
   const useful = regs.filter((reg) => reg.teamName?.trim() && (reg.eventSlug?.trim() || reg.venue?.trim()));
@@ -149,7 +305,7 @@ export async function rememberTeamsFromRegistrations(regs: Registration[]): Prom
 
   const teams = Array.from(byKey.values());
   if (changed) {
-    await saveStore({ teams, phoneRecovery: store.phoneRecovery });
+    await saveStore({ teams, ...storeMeta(store) });
   }
   return teams;
 }
@@ -210,7 +366,35 @@ async function recoverStoredPhones(): Promise<void> {
       }))
   );
   const teams = fillExistingTeamPhones(store.teams, [...archived, ...historicalRegs], now);
-  await saveStore({ teams, phoneRecovery: PHONE_RECOVERY });
+  await saveStore({ teams, phoneRecovery: PHONE_RECOVERY, identityRecovery: store.identityRecovery });
+}
+
+/**
+ * Jednorazová (verziovaná) migrácia identity:
+ * zjednotí varianty názvov v tom istom podniku a prepojí tímy so spoločným telefónom.
+ * Doplní aj mená z uložených výsledkov kvízov.
+ */
+async function ensureTeamIdentityLinks(): Promise<void> {
+  const store = await loadStore();
+  if (store.identityRecovery === IDENTITY_RECOVERY) return;
+
+  const now = new Date().toLocaleString("sk-SK", { timeZone: "Europe/Bratislava" });
+  let quizzes: StoredQuiz[] = [];
+  try {
+    quizzes = await readAllStoredQuizzes();
+  } catch (error) {
+    console.error("quiz teams for identity failed:", error);
+  }
+
+  let teams = collapseDuplicateNameKeys(store.teams, now);
+  teams = ingestQuizTeams(teams, quizzes, now);
+  teams = collapseDuplicateNameKeys(teams, now);
+  const linked = autoLinkTeamsBySharedPhones(teams, now);
+  await saveStore({
+    teams: linked.teams,
+    ...storeMeta(store),
+    identityRecovery: IDENTITY_RECOVERY,
+  });
 }
 
 /** Doplní kontakty z aktuálnych registrácií (aj staršie, ešte nezmazané). */
@@ -220,14 +404,34 @@ export async function readVenueTeams(): Promise<VenueTeam[]> {
   } catch (error) {
     console.error("team phone recovery failed:", error);
   }
+  try {
+    await ensureTeamIdentityLinks();
+  } catch (error) {
+    console.error("team identity recovery failed:", error);
+  }
   let registrations: Registration[] = [];
   try {
     registrations = (await readRegistrations()).registrations;
   } catch (error) {
     console.error("current registrations for teams failed:", error);
   }
-  const teams = await rememberTeamsFromRegistrations(registrations);
+  let teams = await rememberTeamsFromRegistrations(registrations);
+
+  // Po nových registráciách znova zosúlaď telefónne prepojenia (bez čakania na bump verzie).
+  const now = new Date().toLocaleString("sk-SK", { timeZone: "Europe/Bratislava" });
+  const collapsed = collapseDuplicateNameKeys(teams, now);
+  const linked = autoLinkTeamsBySharedPhones(collapsed, now);
+  if (linked.changed || collapsed.length !== teams.length) {
+    const store = await loadStore();
+    await saveStore({ teams: linked.teams, ...storeMeta(store), identityRecovery: IDENTITY_RECOVERY });
+    teams = linked.teams;
+  }
+
   return teams.slice().sort((a, b) => a.teamName.localeCompare(b.teamName, "sk"));
+}
+
+export function listCompoundAliasSuggestions(teams: VenueTeam[]) {
+  return suggestCompoundAliasLinks(teams);
 }
 
 export async function deleteVenueTeamsForPlace(eventSlug: string, venue: string): Promise<number> {
@@ -239,7 +443,7 @@ export async function deleteVenueTeamsForPlace(eventSlug: string, venue: string)
     return true;
   });
   const removed = store.teams.length - next.length;
-  if (removed > 0) await saveStore({ teams: next, phoneRecovery: store.phoneRecovery });
+  if (removed > 0) await saveStore({ teams: next, ...storeMeta(store) });
   return removed;
 }
 
@@ -248,12 +452,17 @@ export async function deleteVenueTeam(id: string): Promise<boolean> {
   const target = store.teams.find((team) => team.id === id);
   if (!target) return false;
   const next = normalizeLeagueGroups(store.teams.filter((team) => team.id !== id));
-  await saveStore({ teams: next, phoneRecovery: store.phoneRecovery });
+  await saveStore({ teams: next, ...storeMeta(store) });
   return true;
 }
 
-/** Len prepojenia, bez dopĺňania telefónov. Používa verejná liga. */
+/** Len prepojenia, bez dopĺňania telefónov. Používa verejná liga aj kontrola kvízov. */
 export async function readTeamLinkRecords(): Promise<TeamLinkRecord[]> {
+  try {
+    await ensureTeamIdentityLinks();
+  } catch (error) {
+    console.error("team identity recovery failed:", error);
+  }
   const store = await loadStore();
   return store.teams.map((team) => ({
     teamName: team.teamName,
@@ -348,7 +557,7 @@ export async function linkVenueTeams(
       return { ...team, linkId, updatedAt: now };
     })
   );
-  await saveStore({ teams, phoneRecovery: store.phoneRecovery });
+  await saveStore({ teams, ...storeMeta(store) });
   return stampTeams(teams);
 }
 
@@ -370,7 +579,7 @@ export async function mergeLinkedTeamLeague(teamId: string): Promise<VenueTeam[]
       team.linkId === target.linkId ? { ...team, leagueMerge: true, leagueName, updatedAt: now } : team
     )
   );
-  await saveStore({ teams, phoneRecovery: store.phoneRecovery });
+  await saveStore({ teams, ...storeMeta(store) });
   return stampTeams(teams);
 }
 
@@ -407,7 +616,7 @@ export async function renameVenueTeamRecords(fromKey: string, nextName: string):
       updatedAt: now,
     });
   }
-  await saveStore({ teams: Array.from(merged.values()), phoneRecovery: store.phoneRecovery });
+  await saveStore({ teams: Array.from(merged.values()), ...storeMeta(store) });
 }
 
 /** Vlastný názov spoločného tímu v lige. Pôvodné mená z večerov ostanú. */
@@ -427,7 +636,7 @@ export async function renameLeagueGroup(teamName: string, leagueName: string): P
   const teams = store.teams.map((team) =>
     team.linkId === target.linkId && team.leagueMerge ? { ...team, leagueName: label, updatedAt: now } : team
   );
-  await saveStore({ teams, phoneRecovery: store.phoneRecovery });
+  await saveStore({ teams, ...storeMeta(store) });
   return stampTeams(teams);
 }
 
@@ -441,7 +650,7 @@ export async function setLeagueDisplayName(teamId: string): Promise<VenueTeam[]>
   const teams = store.teams.map((team) =>
     team.linkId === target.linkId && team.leagueMerge ? { ...team, leagueName, updatedAt: now } : team
   );
-  await saveStore({ teams, phoneRecovery: store.phoneRecovery });
+  await saveStore({ teams, ...storeMeta(store) });
   return stampTeams(teams);
 }
 
@@ -455,11 +664,12 @@ export async function addVenueTeamPhone(teamId: string, rawPhone: string): Promi
   const nextPhones = mergePhones(target.phones, incoming);
   if (samePhones(nextPhones, target.phones)) throw new Error("Toto číslo už tím má.");
   const now = new Date().toLocaleString("sk-SK", { timeZone: "Europe/Bratislava" });
-  const teams = store.teams.map((team) =>
+  const withPhone = store.teams.map((team) =>
     team.id === teamId ? { ...team, phones: nextPhones, updatedAt: now } : team
   );
-  await saveStore({ teams, phoneRecovery: store.phoneRecovery });
-  return stampTeams(teams);
+  const linked = autoLinkTeamsBySharedPhones(withPhone, now);
+  await saveStore({ teams: linked.teams, ...storeMeta(store) });
+  return stampTeams(linked.teams);
 }
 
 /** Zjednotí rovnaké SK čísla v rôznych formátoch do jedného E.164 zápisu. */
@@ -472,11 +682,12 @@ export async function unifyVenueTeamPhones(teamId: string): Promise<VenueTeam[]>
     throw new Error("Na tejto karte nie sú čísla na zjednotenie.");
   }
   const now = new Date().toLocaleString("sk-SK", { timeZone: "Europe/Bratislava" });
-  const teams = store.teams.map((team) =>
+  const withPhones = store.teams.map((team) =>
     team.id === teamId ? { ...team, phones: nextPhones, updatedAt: now } : team
   );
-  await saveStore({ teams, phoneRecovery: store.phoneRecovery });
-  return stampTeams(teams);
+  const linked = autoLinkTeamsBySharedPhones(withPhones, now);
+  await saveStore({ teams: linked.teams, ...storeMeta(store) });
+  return stampTeams(linked.teams);
 }
 
 export async function unlinkVenueTeam(teamId: string): Promise<VenueTeam[]> {
@@ -488,6 +699,6 @@ export async function unlinkVenueTeam(teamId: string): Promise<VenueTeam[]> {
       team.id === teamId ? { ...team, linkId: undefined, leagueMerge: undefined, leagueName: undefined } : team
     )
   );
-  await saveStore({ teams, phoneRecovery: store.phoneRecovery });
+  await saveStore({ teams, ...storeMeta(store) });
   return stampTeams(teams);
 }

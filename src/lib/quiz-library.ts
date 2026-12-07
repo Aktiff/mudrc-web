@@ -8,6 +8,7 @@ import {
 import { normalizeMatchColumn, normalizeQuestionOptions, parseEmbeddedOptions } from "@/lib/quiz-question-options";
 import { normalizeTags } from "@/lib/quiz-question-tags";
 import { teamKey } from "@/lib/poll";
+import { describeQuizConflicts, type TeamLinkRecord } from "@/lib/team-links";
 import { DEFAULT_MUSIC_QUESTION_BODY, ensureMusicQuestionBody, isMusicBankId } from "@/lib/music-bank";
 import { DEFAULT_SOUND_QUESTION_BODY } from "@/lib/sound-bank";
 import { DEFAULT_VIDEO_QUESTION_BODY } from "@/lib/video-bank";
@@ -372,22 +373,22 @@ export function parseTeamFilterInput(raw: string): string[] {
     .filter(Boolean);
 }
 
-export function getConflictingTeams(playedTeamNames: string[], filterTeams: string[]): string[] {
-  const played = new Set(playedTeamNames.map((name) => teamKey(name)));
-  const seen = new Set<string>();
-  const conflicts: string[] = [];
-  for (const team of filterTeams) {
-    const key = teamKey(team);
-    if (!played.has(key) || seen.has(key)) continue;
-    seen.add(key);
-    conflicts.push(team);
-  }
-  return conflicts;
+/** Konflikt podľa teamKey + voliteľných prepojení (linkId) naprieč podnikmi. */
+export function getConflictingTeams(
+  playedTeamNames: string[],
+  filterTeams: string[],
+  linkedTeams: TeamLinkRecord[] = []
+): string[] {
+  return describeQuizConflicts(playedTeamNames, filterTeams, linkedTeams);
 }
 
-export function isQuizSafeForTeams(playedTeamNames: string[], filterTeams: string[]): boolean {
+export function isQuizSafeForTeams(
+  playedTeamNames: string[],
+  filterTeams: string[],
+  linkedTeams: TeamLinkRecord[] = []
+): boolean {
   if (!filterTeams.length) return true;
-  return getConflictingTeams(playedTeamNames, filterTeams).length === 0;
+  return getConflictingTeams(playedTeamNames, filterTeams, linkedTeams).length === 0;
 }
 
 export function collectPlayedTeamNames(usages: QuizUsage[]): string[] {
