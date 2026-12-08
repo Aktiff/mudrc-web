@@ -1,0 +1,572 @@
+(() => {
+  const STORAGE_KEY = "raiffeisen.mudrc.sk.v1";
+
+  const defaultState = () => ({
+    settings: {
+      displayName: "Osobný účet",
+      holderName: "Ľuboš Valach",
+      iban: "",
+      bankLabel: "Raiffeisen Bank",
+      currency: "EUR",
+      note: "",
+    },
+    accounts: [],
+    standingOrders: [],
+    transactions: [],
+    cards: [],
+  });
+
+  const uid = () =>
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+  const money = (value, currency = "EUR") => {
+    const n = Number(value) || 0;
+    try {
+      return new Intl.NumberFormat("sk-SK", {
+        style: "currency",
+        currency,
+        maximumFractionDigits: 2,
+      }).format(n);
+    } catch {
+      return `${n.toFixed(2)} ${currency}`;
+    }
+  };
+
+  const dateSk = (iso) => {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("sk-SK");
+  };
+
+  const load = () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultState(),
+        ...parsed,
+        settings: { ...defaultState().settings, ...(parsed.settings || {}) },
+        accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
+        standingOrders: Array.isArray(parsed.standingOrders) ? parsed.standingOrders : [],
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+      };
+    } catch {
+      return defaultState();
+    }
+  };
+
+  let state = load();
+
+  const save = () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  };
+
+  const els = {
+    heroName: document.getElementById("hero-account-name"),
+    heroMeta: document.getElementById("hero-meta"),
+    summary: document.getElementById("summary-grid"),
+    accounts: document.getElementById("accounts-list"),
+    standing: document.getElementById("standing-list"),
+    txs: document.getElementById("tx-list"),
+    cards: document.getElementById("cards-list"),
+    settingsForm: document.getElementById("settings-form"),
+    settingsStatus: document.getElementById("settings-status"),
+    exportBtn: document.getElementById("export-btn"),
+    importBtn: document.getElementById("import-btn"),
+    importFile: document.getElementById("import-file"),
+    resetBtn: document.getElementById("reset-btn"),
+    dialog: document.getElementById("editor"),
+    editorForm: document.getElementById("editor-form"),
+    editorTitle: document.getElementById("editor-title"),
+    editorFields: document.getElementById("editor-fields"),
+  };
+
+  let editorCtx = null;
+
+  const setStatus = (msg, isError = false) => {
+    els.settingsStatus.textContent = msg;
+    els.settingsStatus.classList.toggle("is-error", isError);
+  };
+
+  const fillSettingsForm = () => {
+    const f = els.settingsForm;
+    f.displayName.value = state.settings.displayName || "";
+    f.holderName.value = state.settings.holderName || "";
+    f.iban.value = state.settings.iban || "";
+    f.bankLabel.value = state.settings.bankLabel || "";
+    f.currency.value = state.settings.currency || "EUR";
+    f.note.value = state.settings.note || "";
+  };
+
+  const renderHero = () => {
+    const s = state.settings;
+    els.heroName.textContent = s.displayName || "Osobný účet";
+    document.title = `Raiffeisen · ${s.displayName || "Prehľad účtu"}`;
+    const bits = [s.holderName, s.bankLabel, s.iban].filter(Boolean);
+    els.heroMeta.textContent = bits.length
+      ? bits.join(" · ")
+      : "Doplňte údaje v nastaveniach — názov sa zobrazí tu.";
+  };
+
+  const totalBalance = () =>
+    state.accounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
+
+  const monthlyStanding = () =>
+    state.standingOrders
+      .filter((o) => o.active !== false)
+      .reduce((sum, o) => {
+        const amount = Number(o.amount) || 0;
+        if (o.frequency === "tyzdenne") return sum + amount * 4.333;
+        if (o.frequency === "stvrtrocne") return sum + amount / 3;
+        if (o.frequency === "rocne") return sum + amount / 12;
+        return sum + amount;
+      }, 0);
+
+  const renderSummary = () => {
+    const cur = state.settings.currency || "EUR";
+    const activeCards = state.cards.filter((c) => c.status !== "blocked").length;
+    const latest = [...state.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    const items = [
+      { label: "Súčet zostatkov", value: money(totalBalance(), cur) },
+      { label: "Účty", value: String(state.accounts.length) },
+      { label: "Trvalé prevody / mes.", value: money(monthlyStanding(), cur) },
+      { label: "Aktívne karty", value: String(activeCards) },
+      {
+        label: "Posledný pohyb",
+        value: latest ? `${dateSk(latest.date)} · ${money(latest.amount, cur)}` : "—",
+      },
+    ];
+    els.summary.innerHTML = items
+      .map(
+        (item) => `
+      <article class="stat">
+        <p class="stat__label">${escapeHtml(item.label)}</p>
+        <p class="stat__value">${escapeHtml(item.value)}</p>
+      </article>`
+      )
+      .join("");
+  };
+
+  const emptyHtml = (text) => `<div class="empty">${escapeHtml(text)}</div>`;
+
+  const actionsHtml = (kind, id) => `
+    <div class="row__actions">
+      <button type="button" class="btn btn--ghost btn--small" data-edit="${kind}" data-id="${id}">Upraviť</button>
+      <button type="button" class="btn btn--danger btn--small" data-del="${kind}" data-id="${id}">Zmazať</button>
+    </div>`;
+
+  const renderAccounts = () => {
+    const cur = state.settings.currency || "EUR";
+    if (!state.accounts.length) {
+      els.accounts.innerHTML = emptyHtml("Zatiaľ žiadne účty. Pridajte bežný alebo sporiaci účet.");
+      return;
+    }
+    els.accounts.innerHTML = state.accounts
+      .map((a) => {
+        const typeLabel = a.type === "sporenie" ? "Sporenie" : "Bežný účet";
+        return `
+        <article class="row">
+          <div>
+            <p class="row__title">${escapeHtml(a.name || "Účet")}</p>
+            <p class="row__sub">${escapeHtml(typeLabel)}${a.iban ? ` · ${escapeHtml(a.iban)}` : ""}</p>
+          </div>
+          <p class="row__amount">${escapeHtml(money(a.balance, cur))}</p>
+          ${actionsHtml("account", a.id)}
+        </article>`;
+      })
+      .join("");
+  };
+
+  const freqLabel = (f) =>
+    ({
+      mesacne: "mesačne",
+      tyzdenne: "týždenne",
+      stvrtrocne: "štvrťročne",
+      rocne: "ročne",
+    })[f] || "mesačne";
+
+  const renderStanding = () => {
+    const cur = state.settings.currency || "EUR";
+    if (!state.standingOrders.length) {
+      els.standing.innerHTML = emptyHtml("Žiadne trvalé prevody. Pridajte nájom, sporenie alebo inkaso.");
+      return;
+    }
+    els.standing.innerHTML = state.standingOrders
+      .map((o) => {
+        const status = o.active === false ? "neaktívny" : "aktívny";
+        return `
+        <article class="row">
+          <div>
+            <p class="row__title">${escapeHtml(o.name || "Prevod")}</p>
+            <p class="row__sub">${escapeHtml(freqLabel(o.frequency))} · ďalší ${escapeHtml(dateSk(o.nextDate))} · ${escapeHtml(status)}${o.toAccount ? ` · ${escapeHtml(o.toAccount)}` : ""}</p>
+          </div>
+          <p class="row__amount is-out">${escapeHtml(money(o.amount, cur))}</p>
+          ${actionsHtml("standing", o.id)}
+        </article>`;
+      })
+      .join("");
+  };
+
+  const renderTx = () => {
+    const cur = state.settings.currency || "EUR";
+    if (!state.transactions.length) {
+      els.txs.innerHTML = emptyHtml("Žiadne pohyby. Zaznamenajte príjem alebo výdavok.");
+      return;
+    }
+    const sorted = [...state.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    els.txs.innerHTML = sorted
+      .map((t) => {
+        const amount = Number(t.amount) || 0;
+        const cls = amount >= 0 ? "is-in" : "is-out";
+        const account = state.accounts.find((a) => a.id === t.accountId);
+        return `
+        <article class="row">
+          <div>
+            <p class="row__title">${escapeHtml(t.description || "Pohyb")}</p>
+            <p class="row__sub">${escapeHtml(dateSk(t.date))}${t.category ? ` · ${escapeHtml(t.category)}` : ""}${account ? ` · ${escapeHtml(account.name)}` : ""}</p>
+          </div>
+          <p class="row__amount ${cls}">${escapeHtml(money(amount, cur))}</p>
+          ${actionsHtml("tx", t.id)}
+        </article>`;
+      })
+      .join("");
+  };
+
+  const renderCards = () => {
+    if (!state.cards.length) {
+      els.cards.innerHTML = emptyHtml("Žiadne karty. Pridajte debetnú alebo kreditnú kartu (bez CVC / plného čísla).");
+      return;
+    }
+    els.cards.innerHTML = state.cards
+      .map((c) => {
+        const type = c.type === "credit" ? "Kreditná" : "Debetná";
+        const status = c.status === "blocked" ? "Blokovaná" : "Aktívna";
+        const last4 = (c.last4 || "••••").toString().slice(-4).padStart(4, "•");
+        return `
+        <article class="pay-card">
+          <p class="pay-card__label">${escapeHtml(c.label || "Karta")}</p>
+          <p class="pay-card__digits">•••• •••• •••• ${escapeHtml(last4)}</p>
+          <div class="pay-card__meta">
+            <span>${escapeHtml(type)}</span>
+            <span>${escapeHtml(c.expiry || "—")}</span>
+            <span>${escapeHtml(status)}</span>
+          </div>
+          <div class="pay-card__actions">
+            <button type="button" class="btn btn--ghost btn--small" data-edit="card" data-id="${c.id}">Upraviť</button>
+            <button type="button" class="btn btn--danger btn--small" data-del="card" data-id="${c.id}">Zmazať</button>
+          </div>
+        </article>`;
+      })
+      .join("");
+  };
+
+  const renderAll = () => {
+    renderHero();
+    renderSummary();
+    renderAccounts();
+    renderStanding();
+    renderTx();
+    renderCards();
+    fillSettingsForm();
+  };
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  const field = (label, html) =>
+    `<label><span>${escapeHtml(label)}</span>${html}</label>`;
+
+  const accountOptions = (selected) =>
+    `<option value="">—</option>` +
+    state.accounts
+      .map(
+        (a) =>
+          `<option value="${escapeHtml(a.id)}" ${a.id === selected ? "selected" : ""}>${escapeHtml(a.name)}</option>`
+      )
+      .join("");
+
+  const schemas = {
+    account: {
+      title: "Účet",
+      fields: (item = {}) =>
+        [
+          field("Názov", `<input name="name" required maxlength="80" value="${escapeHtml(item.name || "")}" />`),
+          field(
+            "Typ",
+            `<select name="type">
+              <option value="bezny" ${item.type !== "sporenie" ? "selected" : ""}>Bežný</option>
+              <option value="sporenie" ${item.type === "sporenie" ? "selected" : ""}>Sporenie</option>
+            </select>`
+          ),
+          field("IBAN", `<input name="iban" maxlength="34" value="${escapeHtml(item.iban || "")}" />`),
+          field(
+            "Zostatok",
+            `<input name="balance" type="number" step="0.01" value="${escapeHtml(item.balance ?? 0)}" />`
+          ),
+        ].join(""),
+      parse: (fd) => ({
+        name: String(fd.get("name") || "").trim(),
+        type: fd.get("type") === "sporenie" ? "sporenie" : "bezny",
+        iban: String(fd.get("iban") || "").trim(),
+        balance: Number(fd.get("balance")) || 0,
+      }),
+    },
+    standing: {
+      title: "Trvalý prevod",
+      fields: (item = {}) =>
+        [
+          field("Názov", `<input name="name" required maxlength="80" value="${escapeHtml(item.name || "")}" />`),
+          field(
+            "Suma",
+            `<input name="amount" type="number" step="0.01" min="0" required value="${escapeHtml(item.amount ?? "")}" />`
+          ),
+          field(
+            "Frekvencia",
+            `<select name="frequency">
+              ${["mesacne", "tyzdenne", "stvrtrocne", "rocne"]
+                .map(
+                  (f) =>
+                    `<option value="${f}" ${item.frequency === f || (!item.frequency && f === "mesacne") ? "selected" : ""}>${freqLabel(f)}</option>`
+                )
+                .join("")}
+            </select>`
+          ),
+          field(
+            "Ďalší dátum",
+            `<input name="nextDate" type="date" value="${escapeHtml(item.nextDate || "")}" />`
+          ),
+          field(
+            "Cieľ / IBAN / poznámka",
+            `<input name="toAccount" maxlength="120" value="${escapeHtml(item.toAccount || "")}" />`
+          ),
+          field(
+            "Stav",
+            `<select name="active">
+              <option value="1" ${item.active !== false ? "selected" : ""}>Aktívny</option>
+              <option value="0" ${item.active === false ? "selected" : ""}>Neaktívny</option>
+            </select>`
+          ),
+        ].join(""),
+      parse: (fd) => ({
+        name: String(fd.get("name") || "").trim(),
+        amount: Number(fd.get("amount")) || 0,
+        frequency: String(fd.get("frequency") || "mesacne"),
+        nextDate: String(fd.get("nextDate") || ""),
+        toAccount: String(fd.get("toAccount") || "").trim(),
+        active: fd.get("active") !== "0",
+      }),
+    },
+    tx: {
+      title: "Pohyb",
+      fields: (item = {}) =>
+        [
+          field(
+            "Popis",
+            `<input name="description" required maxlength="120" value="${escapeHtml(item.description || "")}" />`
+          ),
+          field(
+            "Suma (+ príjem / − výdavok)",
+            `<input name="amount" type="number" step="0.01" required value="${escapeHtml(item.amount ?? "")}" />`
+          ),
+          field(
+            "Dátum",
+            `<input name="date" type="date" required value="${escapeHtml(item.date || new Date().toISOString().slice(0, 10))}" />`
+          ),
+          field(
+            "Kategória",
+            `<input name="category" maxlength="60" value="${escapeHtml(item.category || "")}" placeholder="napr. potraviny" />`
+          ),
+          field("Účet", `<select name="accountId">${accountOptions(item.accountId)}</select>`),
+        ].join(""),
+      parse: (fd) => ({
+        description: String(fd.get("description") || "").trim(),
+        amount: Number(fd.get("amount")) || 0,
+        date: String(fd.get("date") || ""),
+        category: String(fd.get("category") || "").trim(),
+        accountId: String(fd.get("accountId") || ""),
+      }),
+    },
+    card: {
+      title: "Platobná karta",
+      fields: (item = {}) =>
+        [
+          field("Názov karty", `<input name="label" required maxlength="60" value="${escapeHtml(item.label || "")}" />`),
+          field(
+            "Posledné 4 číslice",
+            `<input name="last4" maxlength="4" pattern="[0-9]{0,4}" value="${escapeHtml(item.last4 || "")}" />`
+          ),
+          field(
+            "Platnosť (MM/RR)",
+            `<input name="expiry" maxlength="5" placeholder="12/28" value="${escapeHtml(item.expiry || "")}" />`
+          ),
+          field(
+            "Typ",
+            `<select name="type">
+              <option value="debit" ${item.type !== "credit" ? "selected" : ""}>Debetná</option>
+              <option value="credit" ${item.type === "credit" ? "selected" : ""}>Kreditná</option>
+            </select>`
+          ),
+          field(
+            "Stav",
+            `<select name="status">
+              <option value="active" ${item.status !== "blocked" ? "selected" : ""}>Aktívna</option>
+              <option value="blocked" ${item.status === "blocked" ? "selected" : ""}>Blokovaná</option>
+            </select>`
+          ),
+        ].join(""),
+      parse: (fd) => ({
+        label: String(fd.get("label") || "").trim(),
+        last4: String(fd.get("last4") || "").replace(/\D/g, "").slice(-4),
+        expiry: String(fd.get("expiry") || "").trim(),
+        type: fd.get("type") === "credit" ? "credit" : "debit",
+        status: fd.get("status") === "blocked" ? "blocked" : "active",
+      }),
+    },
+  };
+
+  const collectionKey = {
+    account: "accounts",
+    standing: "standingOrders",
+    tx: "transactions",
+    card: "cards",
+  };
+
+  const openEditor = (kind, id = null) => {
+    const schema = schemas[kind];
+    if (!schema) return;
+    const list = state[collectionKey[kind]];
+    const item = id ? list.find((x) => x.id === id) : null;
+    editorCtx = { kind, id };
+    els.editorTitle.textContent = item ? `Upraviť: ${schema.title}` : `Pridať: ${schema.title}`;
+    els.editorFields.innerHTML = schema.fields(item || {});
+    if (typeof els.dialog.showModal === "function") {
+      els.dialog.showModal();
+    } else {
+      els.dialog.setAttribute("open", "");
+    }
+  };
+
+  const closeEditor = () => {
+    if (typeof els.dialog.close === "function") els.dialog.close();
+    else els.dialog.removeAttribute("open");
+    editorCtx = null;
+  };
+
+  document.querySelectorAll("[data-open]").forEach((btn) => {
+    btn.addEventListener("click", () => openEditor(btn.getAttribute("data-open")));
+  });
+
+  document.body.addEventListener("click", (e) => {
+    const edit = e.target.closest("[data-edit]");
+    if (edit) {
+      openEditor(edit.getAttribute("data-edit"), edit.getAttribute("data-id"));
+      return;
+    }
+    const del = e.target.closest("[data-del]");
+    if (del) {
+      const kind = del.getAttribute("data-del");
+      const id = del.getAttribute("data-id");
+      const key = collectionKey[kind];
+      if (!key) return;
+      if (!confirm("Naozaj zmazať tento záznam?")) return;
+      state[key] = state[key].filter((x) => x.id !== id);
+      save();
+      renderAll();
+    }
+  });
+
+  els.editorForm.addEventListener("submit", (e) => {
+    const submitter = e.submitter;
+    const value = submitter ? submitter.value : "cancel";
+    if (value === "cancel" || !editorCtx) {
+      return;
+    }
+    e.preventDefault();
+    const schema = schemas[editorCtx.kind];
+    const key = collectionKey[editorCtx.kind];
+    const parsed = schema.parse(new FormData(els.editorForm));
+    if (editorCtx.id) {
+      state[key] = state[key].map((item) =>
+        item.id === editorCtx.id ? { ...item, ...parsed } : item
+      );
+    } else {
+      state[key] = [...state[key], { id: uid(), ...parsed }];
+    }
+    save();
+    renderAll();
+    closeEditor();
+  });
+
+  els.settingsForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(els.settingsForm);
+    state.settings = {
+      displayName: String(fd.get("displayName") || "").trim() || "Osobný účet",
+      holderName: String(fd.get("holderName") || "").trim(),
+      iban: String(fd.get("iban") || "").trim(),
+      bankLabel: String(fd.get("bankLabel") || "").trim(),
+      currency: String(fd.get("currency") || "EUR"),
+      note: String(fd.get("note") || "").trim(),
+    };
+    save();
+    renderAll();
+    setStatus("Nastavenia uložené. Názov sa zobrazil v prehľade.");
+  });
+
+  els.exportBtn.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `raiffeisen-prehľad-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatus("Export stiahnutý.");
+  });
+
+  els.importBtn.addEventListener("click", () => els.importFile.click());
+
+  els.importFile.addEventListener("change", async () => {
+    const file = els.importFile.files && els.importFile.files[0];
+    els.importFile.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      state = {
+        ...defaultState(),
+        ...parsed,
+        settings: { ...defaultState().settings, ...(parsed.settings || {}) },
+        accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
+        standingOrders: Array.isArray(parsed.standingOrders) ? parsed.standingOrders : [],
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+      };
+      save();
+      renderAll();
+      setStatus("Import dokončený.");
+    } catch {
+      setStatus("Import zlyhal — neplatný JSON.", true);
+    }
+  });
+
+  els.resetBtn.addEventListener("click", () => {
+    if (!confirm("Vymazať všetky lokálne údaje tohto prehľadu?")) return;
+    state = defaultState();
+    save();
+    renderAll();
+    setStatus("Údaje vymazané.", true);
+  });
+
+  renderAll();
+})();
