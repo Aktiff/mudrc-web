@@ -1,6 +1,6 @@
 # raiffeisen.mudrc.sk — osobný prehľad účtu
 
-Statický osobný dashboard (Slovak UI) pre zostatky, trvalé prevody, pohyby a karty.
+Statický osobný dashboard (Slovak UI) pre zostatky, trvalé prevody a pohyby.
 Údaje sa ukladajú **len v `localStorage`** prehliadača — žiadne bankové API ani serverový backend.
 
 Rovnaký hostingový vzor ako `hosting/media.mudrc.sk`: súbory idú na HostCreators (FTP → `public_html` subdomény).
@@ -8,7 +8,7 @@ Rovnaký hostingový vzor ako `hosting/media.mudrc.sk`: súbory idú na HostCrea
 ## Súbory na upload
 
 Nahrajte obsah tohto priečinka do document rootu subdomény `raiffeisen.mudrc.sk`
-(typicky `public_html` alebo `raiffeisen.mudrc.sk/public_html` podľa WebAdmin):
+(typicky `/sub/raiffeisen/` na HostCreators FTP):
 
 | Súbor | Povinný |
 |-------|---------|
@@ -21,7 +21,7 @@ Nahrajte obsah tohto priečinka do document rootu subdomény `raiffeisen.mudrc.s
 
 1. WebAdmin → Domény / Subdomény → vytvoriť **`raiffeisen`** na `mudrc.sk`.
 2. Počkajte na propagáciu DNS a SSL (Let’s Encrypt v paneli, ak je k dispozícii).
-3. FTP: nahrajte `index.html`, `styles.css`, `app.js` do rootu tejto subdomény.
+3. FTP: nahrajte `index.html`, `styles.css`, `app.js` do `/sub/raiffeisen/`.
 4. Overte: `https://raiffeisen.mudrc.sk/`
 
 ## Lokálne
@@ -37,9 +37,11 @@ Potom: [http://127.0.0.1:8765/](http://127.0.0.1:8765/).
 
 ## Použitie
 
-1. **Prehľad / Účty / Prevody / Pohyby / Karty** — len na čítanie (ako banková appka).
-2. **Nastavenia** — identita účtu + všetky CRUD akcie (pridať / upraviť / zmazať účty, prevody, pohyby, karty).
-3. Export / import JSON v nastaveniach na zálohu medzi zariadeniami.
-4. „Vymazať všetko“ resetuje lokálne dáta.
+1. Po prihlásení sa otvorí priamo **Prehľad** (bez hero brány).
+2. **Prehľad / Účty / Pohyby** — len na čítanie.
+3. **Prevody** — zobrazenie + tlačidlo **Pridať prevod**.
+4. **Nastavenia** — identita + Upraviť / Zmazať pre účty, prevody a pohyby (pridať len trvalé prevody).
+5. Platobné karty sú skryté (nav aj sekcia).
+6. Export / import JSON v nastaveniach na zálohu medzi zariadeniami.
 
 Toto **nie je** oficiálna aplikácia Raiffeisen Bank — ide o súkromný manuálny prehľad bez ochranných známok / oficiálnych assetov banky.
