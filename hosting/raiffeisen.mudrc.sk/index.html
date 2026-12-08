@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Osobný prehľad účtu — lokálne údaje v prehliadači." />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Raiffeisen · Prehľad účtu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand-mark" href="#hero" aria-label="Raiffeisen prehľad">
+      <span class="brand-mark__glyph" aria-hidden="true"></span>
+      <span class="brand-mark__text">Raiffeisen</span>
+    </a>
+    <nav class="topbar__nav" aria-label="Hlavná navigácia">
+      <a href="#prehľad">Prehľad</a>
+      <a href="#ucty">Účty</a>
+      <a href="#prevody">Prevody</a>
+      <a href="#pohyby">Pohyby</a>
+      <a href="#karty">Karty</a>
+      <a href="#nastavenia">Nastavenia</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="hero" class="hero">
+      <p class="hero__brand">Raiffeisen</p>
+      <h1 class="hero__title" id="hero-account-name">Zita Koprlová</h1>
+      <p class="hero__lede">
+        Súkromný prehľad zostatkov, trvalých prevodov, pohybov a kariet.
+        Údaje ostávajú len vo vašom prehliadači.
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="#prehľad">Otvoriť prehľad</a>
+        <a class="btn btn--ghost" href="#nastavenia">Upraviť účet</a>
+      </div>
+      <p class="hero__meta" id="hero-meta"></p>
+    </section>
+
+    <section id="prehľad" class="panel panel--summary">
+      <div class="panel__head">
+        <h2>Prehľad</h2>
+        <p>Rýchly súčet podľa vašich záznamov.</p>
+      </div>
+      <div class="summary-grid" id="summary-grid"></div>
+    </section>
+
+    <section id="ucty" class="panel">
+      <div class="panel__head panel__head--row">
+        <div>
+          <h2>Účty a zostatky</h2>
+          <p>Bežné a sporiace účty, ktoré si vediete sami.</p>
+        </div>
+        <button type="button" class="btn btn--primary" data-open="account">Pridať účet</button>
+      </div>
+      <div class="list" id="accounts-list"></div>
+    </section>
+
+    <section id="prevody" class="panel">
+      <div class="panel__head panel__head--row">
+        <div>
+          <h2>Trvalé prevody</h2>
+          <p>Opakované platby a inkasá, ktoré chcete mať na očiach.</p>
+        </div>
+        <button type="button" class="btn btn--primary" data-open="standing">Pridať prevod</button>
+      </div>
+      <div class="list" id="standing-list"></div>
+    </section>
+
+    <section id="pohyby" class="panel">
+      <div class="panel__head panel__head--row">
+        <div>
+          <h2>Pohyby</h2>
+          <p>Príjmy a výdavky — podľa dátumu, najnovšie hore.</p>
+        </div>
+        <button type="button" class="btn btn--primary" data-open="tx">Pridať pohyb</button>
+      </div>
+      <div class="list list--dense" id="tx-list"></div>
+    </section>
+
+    <section id="karty" class="panel">
+      <div class="panel__head panel__head--row">
+        <div>
+          <h2>Platobné karty</h2>
+          <p>Debetné a kreditné karty bez citlivých údajov — len poznámky.</p>
+        </div>
+        <button type="button" class="btn btn--primary" data-open="card">Pridať kartu</button>
+      </div>
+      <div class="cards-row" id="cards-list"></div>
+    </section>
+
+    <section id="nastavenia" class="panel panel--settings">
+      <div class="panel__head">
+        <h2>Nastavenia účtu</h2>
+        <p>Tieto údaje sa zobrazia v hornom prehľade a v hlavičke stránky.</p>
+      </div>
+      <form id="settings-form" class="form form--settings" autocomplete="off">
+        <label>
+          <span>Zobrazovaný názov účtu</span>
+          <input name="displayName" type="text" maxlength="80" required placeholder="napr. Zita Koprlová" />
+        </label>
+        <label>
+          <span>Majiteľ</span>
+          <input name="holderName" type="text" maxlength="80" placeholder="Zita Koprlová" />
+        </label>
+        <label>
+          <span>IBAN (voliteľné)</span>
+          <input name="iban" type="text" maxlength="34" placeholder="SK…" />
+        </label>
+        <label>
+          <span>Banka / poznámka k identite</span>
+          <input name="bankLabel" type="text" maxlength="80" placeholder="Raiffeisen Bank" />
+        </label>
+        <label>
+          <span>Mena</span>
+          <select name="currency">
+            <option value="EUR">EUR</option>
+            <option value="CZK">CZK</option>
+            <option value="USD">USD</option>
+          </select>
+        </label>
+        <label class="form__full">
+          <span>Poznámka</span>
+          <textarea name="note" rows="3" maxlength="400" placeholder="Súkromná poznámka k účtu…"></textarea>
+        </label>
+        <div class="form__actions form__full">
+          <button type="submit" class="btn btn--primary">Uložiť nastavenia</button>
+          <button type="button" class="btn btn--ghost" id="export-btn">Exportovať JSON</button>
+          <button type="button" class="btn btn--ghost" id="import-btn">Importovať JSON</button>
+          <button type="button" class="btn btn--danger" id="reset-btn">Vymazať všetko</button>
+        </div>
+        <input type="file" id="import-file" accept="application/json,.json" hidden />
+        <p class="form__hint form__full" id="settings-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <p>Osobný prehľad · údaje len v localStorage · nie je to oficiálna banková aplikácia.</p>
+  </footer>
+
+  <dialog id="editor" class="modal">
+    <form method="dialog" id="editor-form" class="form form--modal">
+      <h3 id="editor-title">Záznam</h3>
+      <div id="editor-fields" class="form__fields"></div>
+      <div class="form__actions">
+        <button type="submit" class="btn btn--primary" value="save">Uložiť</button>
+        <button type="submit" class="btn btn--ghost" value="cancel">Zrušiť</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
