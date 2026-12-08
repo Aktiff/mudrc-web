@@ -37,8 +37,8 @@ Potom: [http://127.0.0.1:8765/](http://127.0.0.1:8765/).
 
 ## Použitie
 
-1. **Nastavenia** — vyplňte zobrazovaný názov účtu (a voliteľne majiteľa, IBAN, banku). Názov sa hneď ukáže v hero prehľade.
-2. CRUD sekcie: **Účty**, **Trvalé prevody**, **Pohyby**, **Karty**.
+1. **Prehľad / Účty / Prevody / Pohyby / Karty** — len na čítanie (ako banková appka).
+2. **Nastavenia** — identita účtu + všetky CRUD akcie (pridať / upraviť / zmazať účty, prevody, pohyby, karty).
 3. Export / import JSON v nastaveniach na zálohu medzi zariadeniami.
 4. „Vymazať všetko“ resetuje lokálne dáta.
 

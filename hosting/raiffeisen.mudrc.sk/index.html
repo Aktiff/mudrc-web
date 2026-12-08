@@ -67,7 +67,7 @@
       </p>
       <div class="hero__actions">
         <a class="btn btn--primary" href="#prehľad">Otvoriť prehľad</a>
-        <a class="btn btn--ghost" href="#nastavenia">Upraviť účet</a>
+        <a class="btn btn--ghost" href="#nastavenia">Nastavenia</a>
       </div>
       <p class="hero__meta" id="hero-meta"></p>
     </section>
@@ -81,54 +81,43 @@
     </section>
 
     <section id="ucty" class="panel">
-      <div class="panel__head panel__head--row">
-        <div>
-          <h2>Účty a zostatky</h2>
-          <p>Bežné a sporiace účty, ktoré si vediete sami.</p>
-        </div>
-        <button type="button" class="btn btn--primary" data-open="account">Pridať účet</button>
+      <div class="panel__head">
+        <h2>Účty a zostatky</h2>
+        <p>Bežné a sporiace účty — len na čítanie.</p>
       </div>
       <div class="list" id="accounts-list"></div>
     </section>
 
     <section id="prevody" class="panel">
-      <div class="panel__head panel__head--row">
-        <div>
-          <h2>Trvalé prevody</h2>
-          <p>Opakované platby a inkasá, ktoré chcete mať na očiach.</p>
-        </div>
-        <button type="button" class="btn btn--primary" data-open="standing">Pridať prevod</button>
+      <div class="panel__head">
+        <h2>Trvalé prevody</h2>
+        <p>Opakované platby a inkasá na jednom mieste.</p>
       </div>
       <div class="list" id="standing-list"></div>
     </section>
 
     <section id="pohyby" class="panel">
-      <div class="panel__head panel__head--row">
-        <div>
-          <h2>Pohyby</h2>
-          <p>Príjmy a výdavky — podľa dátumu, najnovšie hore.</p>
-        </div>
-        <button type="button" class="btn btn--primary" data-open="tx">Pridať pohyb</button>
+      <div class="panel__head">
+        <h2>Pohyby</h2>
+        <p>Príjmy a výdavky — podľa dátumu, najnovšie hore.</p>
       </div>
       <div class="list list--dense" id="tx-list"></div>
     </section>
 
     <section id="karty" class="panel">
-      <div class="panel__head panel__head--row">
-        <div>
-          <h2>Platobné karty</h2>
-          <p>Debetné a kreditné karty bez citlivých údajov — len poznámky.</p>
-        </div>
-        <button type="button" class="btn btn--primary" data-open="card">Pridať kartu</button>
+      <div class="panel__head">
+        <h2>Platobné karty</h2>
+        <p>Debetné a kreditné karty bez citlivých údajov.</p>
       </div>
       <div class="cards-row" id="cards-list"></div>
     </section>
 
     <section id="nastavenia" class="panel panel--settings">
       <div class="panel__head">
-        <h2>Nastavenia účtu</h2>
-        <p>Tieto údaje sa zobrazia v hornom prehľade a v hlavičke stránky.</p>
+        <h2>Nastavenia</h2>
+        <p>Tu spravujete údaje. Prehľad, účty, prevody, pohyby a karty sú len na zobrazenie.</p>
       </div>
+
       <form id="settings-form" class="form form--settings" autocomplete="off">
         <label>
           <span>Zobrazovaný názov účtu</span>
@@ -168,6 +157,52 @@
         <input type="file" id="import-file" accept="application/json,.json" hidden />
         <p class="form__hint form__full" id="settings-status" role="status" aria-live="polite"></p>
       </form>
+
+      <div class="manage" aria-label="Správa údajov">
+        <div class="manage__block">
+          <div class="manage__head">
+            <div>
+              <h3>Účty</h3>
+              <p>Pridať účet, upraviť zostatok alebo zmazať záznam.</p>
+            </div>
+            <button type="button" class="btn btn--primary btn--small" data-open="account">Pridať účet</button>
+          </div>
+          <div class="list" id="manage-accounts"></div>
+        </div>
+
+        <div class="manage__block">
+          <div class="manage__head">
+            <div>
+              <h3>Trvalé prevody</h3>
+              <p>Správa opakovaných platieb a inkás.</p>
+            </div>
+            <button type="button" class="btn btn--primary btn--small" data-open="standing">Pridať prevod</button>
+          </div>
+          <div class="list" id="manage-standing"></div>
+        </div>
+
+        <div class="manage__block">
+          <div class="manage__head">
+            <div>
+              <h3>Pohyby</h3>
+              <p>Pridať, upraviť alebo zmazať príjem a výdavok.</p>
+            </div>
+            <button type="button" class="btn btn--primary btn--small" data-open="tx">Pridať pohyb</button>
+          </div>
+          <div class="list list--dense" id="manage-tx"></div>
+        </div>
+
+        <div class="manage__block">
+          <div class="manage__head">
+            <div>
+              <h3>Platobné karty</h3>
+              <p>Správa kariet bez CVC / plného čísla.</p>
+            </div>
+            <button type="button" class="btn btn--primary btn--small" data-open="card">Pridať kartu</button>
+          </div>
+          <div class="cards-row" id="manage-cards"></div>
+        </div>
+      </div>
     </section>
   </main>
 
