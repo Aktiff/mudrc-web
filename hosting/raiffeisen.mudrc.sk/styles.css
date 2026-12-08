@@ -710,15 +710,6 @@ main {
   margin: 0.85rem 0 1.1rem;
 }
 
-.site-foot {
-  width: min(100% - 2rem, var(--max));
-  margin: 0 auto 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
 @keyframes rise {
   from {
     opacity: 0;
