@@ -68,61 +68,133 @@ a {
 
 .login-gate {
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
   animation: rise 0.7s ease both;
 }
 
 .login-card {
-  width: min(100%, 420px);
-  padding: 1.75rem 1.5rem 1.6rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(10px);
+  position: relative;
+  width: min(100%, 26.5rem);
+  padding: 2rem 1.65rem 1.75rem;
+  border-radius: calc(var(--radius) + 4px);
+  border: 1px solid rgba(20, 17, 13, 0.1);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 252, 240, 0.9));
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 22px 60px rgba(20, 17, 13, 0.12),
+    0 0 0 1px rgba(255, 210, 0, 0.08);
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+  isolation: isolate;
+  animation: login-pop 0.75s cubic-bezier(0.2, 0.85, 0.2, 1) both;
+}
+
+.login-card::before {
+  content: "";
+  position: absolute;
+  inset: auto -35% -55% 20%;
+  height: 70%;
+  z-index: -1;
+  background: radial-gradient(circle, rgba(255, 210, 0, 0.28), transparent 68%);
+  pointer-events: none;
+}
+
+.login-card__accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--ink) 0%, var(--yellow) 55%, var(--yellow-deep) 100%);
+}
+
+.login-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.login-card__glyph {
+  flex: 0 0 auto;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 0.28rem;
+  background: var(--yellow);
+  box-shadow: 0 0 0 2px var(--ink);
+  transform: rotate(12deg);
+  animation: mark-pulse 4.5s ease-in-out infinite;
 }
 
 .login-card__brand {
-  margin: 0 0 0.55rem;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 7vw, 2.8rem);
+  font-size: clamp(2.15rem, 8vw, 3rem);
   font-weight: 800;
   letter-spacing: -0.05em;
-  line-height: 0.95;
-  background: linear-gradient(120deg, var(--ink) 20%, #5a4d1a 55%, var(--yellow-deep) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  line-height: 0.92;
+  color: var(--ink);
   animation: brand-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .login-card__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: -0.03em;
+  color: var(--ink);
 }
 
 .login-card__lede {
-  margin: 0.55rem 0 1.2rem;
+  margin: 0.45rem 0 1.35rem;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  max-width: 32ch;
 }
 
 .form--login {
-  gap: 0.95rem;
+  gap: 1rem;
+}
+
+.form--login label span {
+  font-size: 0.86rem;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.form--login input {
+  border-radius: 14px;
+  padding: 0.85rem 0.95rem;
+  background: #fff;
+  border-color: rgba(20, 17, 13, 0.14);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form--login input:hover {
+  border-color: rgba(20, 17, 13, 0.28);
 }
 
 .form--login .form__actions {
-  margin-top: 0.25rem;
+  margin-top: 0.35rem;
 }
 
 .form--login .form__actions .btn {
   width: 100%;
+  min-height: 3rem;
+  border-radius: 14px;
+  font-size: 1.02rem;
+  letter-spacing: 0.01em;
+}
+
+.form--login .form__hint {
+  min-height: 1.2em;
+  font-size: 0.92rem;
 }
 
 .app-shell[hidden],
@@ -592,6 +664,17 @@ main {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes login-pop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
