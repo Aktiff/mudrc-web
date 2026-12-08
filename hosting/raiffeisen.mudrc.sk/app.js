@@ -37,9 +37,21 @@
     loginError.textContent = msg || "";
   };
 
+  const goToOverview = () => {
+    const target = "#prehľad";
+    if (window.location.hash !== target) {
+      history.replaceState(null, "", window.location.pathname + window.location.search + target);
+    }
+    const panel = document.getElementById("prehľad");
+    if (panel && typeof panel.scrollIntoView === "function") {
+      panel.scrollIntoView({ block: "start" });
+    }
+  };
+
   const showApp = () => {
     if (loginGate) loginGate.hidden = true;
     if (appShell) appShell.hidden = false;
+    goToOverview();
   };
 
   const showLogin = () => {
@@ -228,13 +240,11 @@
 
   const renderSummary = () => {
     const cur = state.settings.currency || "EUR";
-    const activeCards = state.cards.filter((c) => c.status !== "blocked").length;
     const latest = [...state.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
     const items = [
       { label: "Súčet zostatkov", value: money(totalBalance(), cur) },
       { label: "Účty", value: String(state.accounts.length) },
       { label: "Trvalé prevody / mes.", value: money(monthlyStanding(), cur) },
-      { label: "Aktívne karty", value: String(activeCards) },
       {
         label: "Posledný pohyb",
         value: latest ? `${dateSk(latest.date)} · ${money(latest.amount, cur)}` : "—",
@@ -336,44 +346,46 @@
     const cur = state.settings.currency || "EUR";
     if (!state.accounts.length) {
       els.accounts.innerHTML = emptyHtml("Zatiaľ žiadne účty.");
-      els.manageAccounts.innerHTML = emptyHtml("Žiadne účty. Pridajte bežný alebo sporiaci účet.");
+      if (els.manageAccounts) {
+        els.manageAccounts.innerHTML = emptyHtml("Žiadne účty na správu.");
+      }
       return;
     }
     els.accounts.innerHTML = state.accounts.map((a) => accountRowHtml(a, cur, false)).join("");
-    els.manageAccounts.innerHTML = state.accounts.map((a) => accountRowHtml(a, cur, true)).join("");
+    if (els.manageAccounts) {
+      els.manageAccounts.innerHTML = state.accounts.map((a) => accountRowHtml(a, cur, true)).join("");
+    }
   };
 
   const renderStanding = () => {
     const cur = state.settings.currency || "EUR";
     if (!state.standingOrders.length) {
       els.standing.innerHTML = emptyHtml("Žiadne trvalé prevody.");
-      els.manageStanding.innerHTML = emptyHtml("Žiadne prevody. Pridajte nájom, sporenie alebo inkaso.");
+      if (els.manageStanding) {
+        els.manageStanding.innerHTML = emptyHtml("Žiadne prevody. Pridajte nájom, sporenie alebo inkaso.");
+      }
       return;
     }
     els.standing.innerHTML = state.standingOrders.map((o) => standingRowHtml(o, cur, false)).join("");
-    els.manageStanding.innerHTML = state.standingOrders.map((o) => standingRowHtml(o, cur, true)).join("");
+    if (els.manageStanding) {
+      els.manageStanding.innerHTML = state.standingOrders.map((o) => standingRowHtml(o, cur, true)).join("");
+    }
   };
 
   const renderTx = () => {
     const cur = state.settings.currency || "EUR";
     if (!state.transactions.length) {
       els.txs.innerHTML = emptyHtml("Žiadne pohyby.");
-      els.manageTx.innerHTML = emptyHtml("Žiadne pohyby. Zaznamenajte príjem alebo výdavok.");
+      if (els.manageTx) {
+        els.manageTx.innerHTML = emptyHtml("Žiadne pohyby na správu.");
+      }
       return;
     }
     const sorted = [...state.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     els.txs.innerHTML = sorted.map((t) => txRowHtml(t, cur, false)).join("");
-    els.manageTx.innerHTML = sorted.map((t) => txRowHtml(t, cur, true)).join("");
-  };
-
-  const renderCards = () => {
-    if (!state.cards.length) {
-      els.cards.innerHTML = emptyHtml("Žiadne karty.");
-      els.manageCards.innerHTML = emptyHtml("Žiadne karty. Pridajte debetnú alebo kreditnú kartu (bez CVC / plného čísla).");
-      return;
+    if (els.manageTx) {
+      els.manageTx.innerHTML = sorted.map((t) => txRowHtml(t, cur, true)).join("");
     }
-    els.cards.innerHTML = state.cards.map((c) => cardHtml(c, false)).join("");
-    els.manageCards.innerHTML = state.cards.map((c) => cardHtml(c, true)).join("");
   };
 
   const renderAll = () => {
@@ -382,7 +394,6 @@
     renderAccounts();
     renderStanding();
     renderTx();
-    renderCards();
     fillSettingsForm();
   };
 
