@@ -139,14 +139,14 @@ a {
   margin: 0;
   min-width: 0;
   flex: 0 1 auto;
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: clamp(1.35rem, 9.4cqi, 1.95rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
   color: var(--ink);
   white-space: nowrap;
-  animation: brand-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: brand-fade 0.7s ease both;
 }
 
 .login-card__title {
@@ -223,7 +223,8 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.85rem clamp(1rem, 4vw, 2rem);
+  min-height: 3.5rem;
+  padding: 0.7rem clamp(1rem, 4vw, 2rem);
   backdrop-filter: blur(14px);
   background: rgba(247, 244, 239, 0.78);
   border-bottom: 1px solid var(--line);
@@ -234,15 +235,15 @@ a {
   align-items: center;
   gap: 0.65rem;
   text-decoration: none;
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  color: var(--ink);
+  line-height: 1;
 }
 
 .brand-mark__glyph {
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 0.2rem;
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 0.22rem;
   background: var(--yellow);
   box-shadow: 0 0 0 2px var(--ink);
   transform: rotate(12deg);
@@ -250,21 +251,31 @@ a {
 }
 
 .brand-mark__text {
+  font-family: var(--font-body);
   font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--ink);
 }
 
 .topbar__nav {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 0.35rem 0.9rem;
   font-size: 0.92rem;
   font-weight: 600;
+  line-height: 1;
 }
 
 .topbar__nav a {
+  display: inline-flex;
+  align-items: center;
   text-decoration: none;
   color: var(--ink-soft);
+  line-height: 1;
   transition: color 0.2s ease;
 }
 
@@ -289,16 +300,13 @@ main {
 
 .hero__brand {
   margin: 0 0 0.75rem;
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: clamp(2.6rem, 8vw, 5.4rem);
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  line-height: 0.95;
-  background: linear-gradient(120deg, var(--ink) 20%, #5a4d1a 55%, var(--yellow-deep) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: brand-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--ink);
+  animation: brand-fade 0.85s ease both;
 }
 
 .hero__title {
@@ -380,6 +388,7 @@ main {
 .btn--small {
   padding: 0.4rem 0.8rem;
   font-size: 0.88rem;
+  line-height: 1;
 }
 
 .panel {
@@ -741,6 +750,17 @@ main {
   to {
     opacity: 1;
     letter-spacing: -0.04em;
+    transform: translateY(0);
+  }
+}
+
+@keyframes brand-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
     transform: translateY(0);
   }
 }
