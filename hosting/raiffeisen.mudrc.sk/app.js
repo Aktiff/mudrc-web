@@ -3,8 +3,8 @@
 
   const defaultState = () => ({
     settings: {
-      displayName: "Osobný účet",
-      holderName: "Ľuboš Valach",
+      displayName: "Zita Koprlová",
+      holderName: "Zita Koprlová",
       iban: "",
       bankLabel: "Raiffeisen Bank",
       currency: "EUR",
@@ -105,7 +105,7 @@
 
   const renderHero = () => {
     const s = state.settings;
-    els.heroName.textContent = s.displayName || "Osobný účet";
+    els.heroName.textContent = s.displayName || "Zita Koprlová";
     document.title = `Raiffeisen · ${s.displayName || "Prehľad účtu"}`;
     const bits = [s.holderName, s.bankLabel, s.iban].filter(Boolean);
     els.heroMeta.textContent = bits.length
@@ -511,7 +511,7 @@
     e.preventDefault();
     const fd = new FormData(els.settingsForm);
     state.settings = {
-      displayName: String(fd.get("displayName") || "").trim() || "Osobný účet",
+      displayName: String(fd.get("displayName") || "").trim() || "Zita Koprlová",
       holderName: String(fd.get("holderName") || "").trim(),
       iban: String(fd.get("iban") || "").trim(),
       bankLabel: String(fd.get("bankLabel") || "").trim(),
