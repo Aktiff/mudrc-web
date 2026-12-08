@@ -14,6 +14,29 @@
 <body>
   <div class="atmosphere" aria-hidden="true"></div>
 
+  <div id="login-gate" class="login-gate">
+    <section class="login-card" aria-labelledby="login-title">
+      <p class="login-card__brand">Raiffeisen</p>
+      <h1 id="login-title" class="login-card__title">Prihl&aacute;senie</h1>
+      <p class="login-card__lede">Zadajte &#269;&iacute;slo &uacute;&#269;tu a heslo pre vstup do s&uacute;kromn&eacute;ho preh&#318;adu.</p>
+      <form id="login-form" class="form form--login" autocomplete="off">
+        <label>
+          <span>&#268;&iacute;slo &uacute;&#269;tu</span>
+          <input name="account" type="text" inputmode="numeric" maxlength="32" required placeholder="&#268;&iacute;slo &uacute;&#269;tu" autocomplete="username" />
+        </label>
+        <label>
+          <span>Heslo</span>
+          <input name="password" type="password" maxlength="64" required placeholder="Heslo" autocomplete="current-password" />
+        </label>
+        <p class="form__hint is-error" id="login-error" role="alert" aria-live="assertive" hidden></p>
+        <div class="form__actions">
+          <button type="submit" class="btn btn--primary">Prihl&aacute;si&#357;</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div id="app-shell" class="app-shell" hidden>
   <header class="topbar">
     <a class="brand-mark" href="#hero" aria-label="Raiffeisen prehľad">
       <span class="brand-mark__glyph" aria-hidden="true"></span>
@@ -26,6 +49,7 @@
       <a href="#pohyby">Pohyby</a>
       <a href="#karty">Karty</a>
       <a href="#nastavenia">Nastavenia</a>
+      <button type="button" class="btn btn--ghost btn--small" id="logout-btn-header">Odhl&aacute;si&#357;</button>
     </nav>
   </header>
 
@@ -134,6 +158,7 @@
           <button type="submit" class="btn btn--primary">Uložiť nastavenia</button>
           <button type="button" class="btn btn--ghost" id="export-btn">Exportovať JSON</button>
           <button type="button" class="btn btn--ghost" id="import-btn">Importovať JSON</button>
+          <button type="button" class="btn btn--ghost" id="logout-btn-settings">Odhlásiť</button>
           <button type="button" class="btn btn--danger" id="reset-btn">Vymazať všetko</button>
         </div>
         <input type="file" id="import-file" accept="application/json,.json" hidden />
@@ -156,6 +181,7 @@
       </div>
     </form>
   </dialog>
+  </div>
 
   <script src="app.js" defer></script>
 </body>

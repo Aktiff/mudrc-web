@@ -66,6 +66,70 @@ a {
   color: inherit;
 }
 
+.login-gate {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  animation: rise 0.7s ease both;
+}
+
+.login-card {
+  width: min(100%, 420px);
+  padding: 1.75rem 1.5rem 1.6rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+}
+
+.login-card__brand {
+  margin: 0 0 0.55rem;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 7vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  background: linear-gradient(120deg, var(--ink) 20%, #5a4d1a 55%, var(--yellow-deep) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brand-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.login-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.login-card__lede {
+  margin: 0.55rem 0 1.2rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.form--login {
+  gap: 0.95rem;
+}
+
+.form--login .form__actions {
+  margin-top: 0.25rem;
+}
+
+.form--login .form__actions .btn {
+  width: 100%;
+}
+
+.app-shell[hidden],
+.login-gate[hidden] {
+  display: none !important;
+}
+
 .topbar {
   position: sticky;
   top: 0;

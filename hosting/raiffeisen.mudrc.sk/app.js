@@ -1,5 +1,100 @@
 (() => {
   const STORAGE_KEY = "raiffeisen.mudrc.sk.v1";
+  const AUTH_KEY = "raiffeisen.mudrc.sk.auth";
+  const EXPECTED_ACCOUNT = "1596321";
+  const EXPECTED_PASSWORD = "42537586";
+
+  const loginGate = document.getElementById("login-gate");
+  const appShell = document.getElementById("app-shell");
+  const loginForm = document.getElementById("login-form");
+  const loginError = document.getElementById("login-error");
+
+  const isAuthed = () => {
+    try {
+      return localStorage.getItem(AUTH_KEY) === "1" || sessionStorage.getItem(AUTH_KEY) === "1";
+    } catch {
+      return false;
+    }
+  };
+
+  const setAuthed = (value) => {
+    try {
+      if (value) {
+        localStorage.setItem(AUTH_KEY, "1");
+        sessionStorage.setItem(AUTH_KEY, "1");
+      } else {
+        localStorage.removeItem(AUTH_KEY);
+        sessionStorage.removeItem(AUTH_KEY);
+      }
+    } catch {
+      /* ignore storage failures */
+    }
+  };
+
+  const showLoginError = (msg) => {
+    if (!loginError) return;
+    loginError.hidden = !msg;
+    loginError.textContent = msg || "";
+  };
+
+  const showApp = () => {
+    if (loginGate) loginGate.hidden = true;
+    if (appShell) appShell.hidden = false;
+  };
+
+  const showLogin = () => {
+    if (appShell) appShell.hidden = true;
+    if (loginGate) loginGate.hidden = false;
+    showLoginError("");
+    if (loginForm) {
+      loginForm.reset();
+      const accountInput = loginForm.elements.namedItem("account");
+      if (accountInput && typeof accountInput.focus === "function") {
+        accountInput.focus();
+      }
+    }
+  };
+
+  const logout = () => {
+    setAuthed(false);
+    showLogin();
+    if (window.location.hash) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  };
+
+  let appReady = false;
+  let bootApp = () => {};
+
+  if (loginForm) {
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(loginForm);
+      const account = String(fd.get("account") || "").trim();
+      const password = String(fd.get("password") || "");
+      if (account === EXPECTED_ACCOUNT && password === EXPECTED_PASSWORD) {
+        setAuthed(true);
+        showLoginError("");
+        showApp();
+        if (!appReady) bootApp();
+        return;
+      }
+      showLoginError("Nespr\u00e1vne \u010d\u00edslo \u00fa\u010dtu alebo heslo.");
+    });
+  }
+
+  document.getElementById("logout-btn-header")?.addEventListener("click", logout);
+  document.getElementById("logout-btn-settings")?.addEventListener("click", logout);
+
+  if (!isAuthed()) {
+    showLogin();
+  } else {
+    showApp();
+  }
+
+  bootApp = () => {
+    if (appReady) return;
+    appReady = true;
 
   const defaultState = () => ({
     settings: {
@@ -569,4 +664,7 @@
   });
 
   renderAll();
+  };
+
+  if (isAuthed()) bootApp();
 })();
