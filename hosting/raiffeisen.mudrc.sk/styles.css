@@ -206,8 +206,13 @@ a {
 }
 
 .app-shell[hidden],
-.login-gate[hidden] {
+.login-gate[hidden],
+.view[hidden] {
   display: none !important;
+}
+
+.topbar__nav a.is-active {
+  color: var(--ink);
 }
 
 .topbar {
