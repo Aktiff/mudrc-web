@@ -138,9 +138,9 @@ a {
 .login-card__brand {
   margin: 0;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   font-family: var(--font-display);
-  font-size: clamp(1.4rem, 10.2cqi, 2.05rem);
+  font-size: clamp(1.35rem, 9.4cqi, 1.95rem);
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.05;
@@ -694,7 +694,7 @@ main {
   }
   to {
     opacity: 1;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.04em;
     transform: translateY(0);
   }
 }
