@@ -169,6 +169,10 @@
     standing: document.getElementById("standing-list"),
     txs: document.getElementById("tx-list"),
     cards: document.getElementById("cards-list"),
+    manageAccounts: document.getElementById("manage-accounts"),
+    manageStanding: document.getElementById("manage-standing"),
+    manageTx: document.getElementById("manage-tx"),
+    manageCards: document.getElementById("manage-cards"),
     settingsForm: document.getElementById("settings-form"),
     settingsStatus: document.getElementById("settings-status"),
     exportBtn: document.getElementById("export-btn"),
@@ -255,28 +259,6 @@
       <button type="button" class="btn btn--danger btn--small" data-del="${kind}" data-id="${id}">Zmazať</button>
     </div>`;
 
-  const renderAccounts = () => {
-    const cur = state.settings.currency || "EUR";
-    if (!state.accounts.length) {
-      els.accounts.innerHTML = emptyHtml("Zatiaľ žiadne účty. Pridajte bežný alebo sporiaci účet.");
-      return;
-    }
-    els.accounts.innerHTML = state.accounts
-      .map((a) => {
-        const typeLabel = a.type === "sporenie" ? "Sporenie" : "Bežný účet";
-        return `
-        <article class="row">
-          <div>
-            <p class="row__title">${escapeHtml(a.name || "Účet")}</p>
-            <p class="row__sub">${escapeHtml(typeLabel)}${a.iban ? ` · ${escapeHtml(a.iban)}` : ""}</p>
-          </div>
-          <p class="row__amount">${escapeHtml(money(a.balance, cur))}</p>
-          ${actionsHtml("account", a.id)}
-        </article>`;
-      })
-      .join("");
-  };
-
   const freqLabel = (f) =>
     ({
       mesacne: "mesačne",
@@ -285,79 +267,113 @@
       rocne: "ročne",
     })[f] || "mesačne";
 
+  const accountRowHtml = (a, cur, editable) => {
+    const typeLabel = a.type === "sporenie" ? "Sporenie" : "Bežný účet";
+    return `
+      <article class="row${editable ? " row--manage" : ""}">
+        <div>
+          <p class="row__title">${escapeHtml(a.name || "Účet")}</p>
+          <p class="row__sub">${escapeHtml(typeLabel)}${a.iban ? ` · ${escapeHtml(a.iban)}` : ""}</p>
+        </div>
+        <p class="row__amount">${escapeHtml(money(a.balance, cur))}</p>
+        ${editable ? actionsHtml("account", a.id) : ""}
+      </article>`;
+  };
+
+  const standingRowHtml = (o, cur, editable) => {
+    const status = o.active === false ? "neaktívny" : "aktívny";
+    return `
+      <article class="row${editable ? " row--manage" : ""}">
+        <div>
+          <p class="row__title">${escapeHtml(o.name || "Prevod")}</p>
+          <p class="row__sub">${escapeHtml(freqLabel(o.frequency))} · ďalší ${escapeHtml(dateSk(o.nextDate))} · ${escapeHtml(status)}${o.toAccount ? ` · ${escapeHtml(o.toAccount)}` : ""}</p>
+        </div>
+        <p class="row__amount is-out">${escapeHtml(money(o.amount, cur))}</p>
+        ${editable ? actionsHtml("standing", o.id) : ""}
+      </article>`;
+  };
+
+  const txRowHtml = (t, cur, editable) => {
+    const amount = Number(t.amount) || 0;
+    const cls = amount >= 0 ? "is-in" : "is-out";
+    const account = state.accounts.find((a) => a.id === t.accountId);
+    return `
+      <article class="row${editable ? " row--manage" : ""}">
+        <div>
+          <p class="row__title">${escapeHtml(t.description || "Pohyb")}</p>
+          <p class="row__sub">${escapeHtml(dateSk(t.date))}${t.category ? ` · ${escapeHtml(t.category)}` : ""}${account ? ` · ${escapeHtml(account.name)}` : ""}</p>
+        </div>
+        <p class="row__amount ${cls}">${escapeHtml(money(amount, cur))}</p>
+        ${editable ? actionsHtml("tx", t.id) : ""}
+      </article>`;
+  };
+
+  const cardHtml = (c, editable) => {
+    const type = c.type === "credit" ? "Kreditná" : "Debetná";
+    const status = c.status === "blocked" ? "Blokovaná" : "Aktívna";
+    const last4 = (c.last4 || "••••").toString().slice(-4).padStart(4, "•");
+    return `
+      <article class="pay-card">
+        <p class="pay-card__label">${escapeHtml(c.label || "Karta")}</p>
+        <p class="pay-card__digits">•••• •••• •••• ${escapeHtml(last4)}</p>
+        <div class="pay-card__meta">
+          <span>${escapeHtml(type)}</span>
+          <span>${escapeHtml(c.expiry || "—")}</span>
+          <span>${escapeHtml(status)}</span>
+        </div>
+        ${
+          editable
+            ? `<div class="pay-card__actions">
+          <button type="button" class="btn btn--ghost btn--small" data-edit="card" data-id="${c.id}">Upraviť</button>
+          <button type="button" class="btn btn--danger btn--small" data-del="card" data-id="${c.id}">Zmazať</button>
+        </div>`
+            : ""
+        }
+      </article>`;
+  };
+
+  const renderAccounts = () => {
+    const cur = state.settings.currency || "EUR";
+    if (!state.accounts.length) {
+      els.accounts.innerHTML = emptyHtml("Zatiaľ žiadne účty.");
+      els.manageAccounts.innerHTML = emptyHtml("Žiadne účty. Pridajte bežný alebo sporiaci účet.");
+      return;
+    }
+    els.accounts.innerHTML = state.accounts.map((a) => accountRowHtml(a, cur, false)).join("");
+    els.manageAccounts.innerHTML = state.accounts.map((a) => accountRowHtml(a, cur, true)).join("");
+  };
+
   const renderStanding = () => {
     const cur = state.settings.currency || "EUR";
     if (!state.standingOrders.length) {
-      els.standing.innerHTML = emptyHtml("Žiadne trvalé prevody. Pridajte nájom, sporenie alebo inkaso.");
+      els.standing.innerHTML = emptyHtml("Žiadne trvalé prevody.");
+      els.manageStanding.innerHTML = emptyHtml("Žiadne prevody. Pridajte nájom, sporenie alebo inkaso.");
       return;
     }
-    els.standing.innerHTML = state.standingOrders
-      .map((o) => {
-        const status = o.active === false ? "neaktívny" : "aktívny";
-        return `
-        <article class="row">
-          <div>
-            <p class="row__title">${escapeHtml(o.name || "Prevod")}</p>
-            <p class="row__sub">${escapeHtml(freqLabel(o.frequency))} · ďalší ${escapeHtml(dateSk(o.nextDate))} · ${escapeHtml(status)}${o.toAccount ? ` · ${escapeHtml(o.toAccount)}` : ""}</p>
-          </div>
-          <p class="row__amount is-out">${escapeHtml(money(o.amount, cur))}</p>
-          ${actionsHtml("standing", o.id)}
-        </article>`;
-      })
-      .join("");
+    els.standing.innerHTML = state.standingOrders.map((o) => standingRowHtml(o, cur, false)).join("");
+    els.manageStanding.innerHTML = state.standingOrders.map((o) => standingRowHtml(o, cur, true)).join("");
   };
 
   const renderTx = () => {
     const cur = state.settings.currency || "EUR";
     if (!state.transactions.length) {
-      els.txs.innerHTML = emptyHtml("Žiadne pohyby. Zaznamenajte príjem alebo výdavok.");
+      els.txs.innerHTML = emptyHtml("Žiadne pohyby.");
+      els.manageTx.innerHTML = emptyHtml("Žiadne pohyby. Zaznamenajte príjem alebo výdavok.");
       return;
     }
     const sorted = [...state.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    els.txs.innerHTML = sorted
-      .map((t) => {
-        const amount = Number(t.amount) || 0;
-        const cls = amount >= 0 ? "is-in" : "is-out";
-        const account = state.accounts.find((a) => a.id === t.accountId);
-        return `
-        <article class="row">
-          <div>
-            <p class="row__title">${escapeHtml(t.description || "Pohyb")}</p>
-            <p class="row__sub">${escapeHtml(dateSk(t.date))}${t.category ? ` · ${escapeHtml(t.category)}` : ""}${account ? ` · ${escapeHtml(account.name)}` : ""}</p>
-          </div>
-          <p class="row__amount ${cls}">${escapeHtml(money(amount, cur))}</p>
-          ${actionsHtml("tx", t.id)}
-        </article>`;
-      })
-      .join("");
+    els.txs.innerHTML = sorted.map((t) => txRowHtml(t, cur, false)).join("");
+    els.manageTx.innerHTML = sorted.map((t) => txRowHtml(t, cur, true)).join("");
   };
 
   const renderCards = () => {
     if (!state.cards.length) {
-      els.cards.innerHTML = emptyHtml("Žiadne karty. Pridajte debetnú alebo kreditnú kartu (bez CVC / plného čísla).");
+      els.cards.innerHTML = emptyHtml("Žiadne karty.");
+      els.manageCards.innerHTML = emptyHtml("Žiadne karty. Pridajte debetnú alebo kreditnú kartu (bez CVC / plného čísla).");
       return;
     }
-    els.cards.innerHTML = state.cards
-      .map((c) => {
-        const type = c.type === "credit" ? "Kreditná" : "Debetná";
-        const status = c.status === "blocked" ? "Blokovaná" : "Aktívna";
-        const last4 = (c.last4 || "••••").toString().slice(-4).padStart(4, "•");
-        return `
-        <article class="pay-card">
-          <p class="pay-card__label">${escapeHtml(c.label || "Karta")}</p>
-          <p class="pay-card__digits">•••• •••• •••• ${escapeHtml(last4)}</p>
-          <div class="pay-card__meta">
-            <span>${escapeHtml(type)}</span>
-            <span>${escapeHtml(c.expiry || "—")}</span>
-            <span>${escapeHtml(status)}</span>
-          </div>
-          <div class="pay-card__actions">
-            <button type="button" class="btn btn--ghost btn--small" data-edit="card" data-id="${c.id}">Upraviť</button>
-            <button type="button" class="btn btn--danger btn--small" data-del="card" data-id="${c.id}">Zmazať</button>
-          </div>
-        </article>`;
-      })
-      .join("");
+    els.cards.innerHTML = state.cards.map((c) => cardHtml(c, false)).join("");
+    els.manageCards.innerHTML = state.cards.map((c) => cardHtml(c, true)).join("");
   };
 
   const renderAll = () => {

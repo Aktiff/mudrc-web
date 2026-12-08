@@ -490,8 +490,49 @@ main {
   gap: 0.45rem;
 }
 
+.row--manage {
+  background: rgba(255, 255, 255, 0.72);
+}
+
 .list--dense .row {
   padding: 0.85rem 1rem;
+}
+
+.manage {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.manage__block {
+  padding: 1.2rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.7), rgba(255, 210, 0, 0.08));
+  box-shadow: var(--shadow);
+}
+
+.manage__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.manage__head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+}
+
+.manage__head p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
 }
 
 .empty {
