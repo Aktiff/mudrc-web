@@ -584,6 +584,11 @@
     editorCtx = null;
   };
 
+  const cancelEditor = (e) => {
+    if (e) e.preventDefault();
+    closeEditor();
+  };
+
   document.querySelectorAll("[data-open]").forEach((btn) => {
     btn.addEventListener("click", () => openEditor(btn.getAttribute("data-open")));
   });
@@ -607,13 +612,31 @@
     }
   });
 
+  const cancelBtn = document.getElementById("editor-cancel");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", cancelEditor);
+  }
+
+  // Backdrop / overlay click closes without validating required fields.
+  els.dialog.addEventListener("click", (e) => {
+    if (e.target === els.dialog) cancelEditor(e);
+  });
+
+  // Escape (dialog cancel) and native close: clear editor context.
+  els.dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    closeEditor();
+  });
+  els.dialog.addEventListener("close", () => {
+    editorCtx = null;
+  });
+
   els.editorForm.addEventListener("submit", (e) => {
-    const submitter = e.submitter;
-    const value = submitter ? submitter.value : "cancel";
-    if (value === "cancel" || !editorCtx) {
+    e.preventDefault();
+    if (!editorCtx) {
+      closeEditor();
       return;
     }
-    e.preventDefault();
     const schema = schemas[editorCtx.kind];
     const key = collectionKey[editorCtx.kind];
     const parsed = schema.parse(new FormData(els.editorForm));
