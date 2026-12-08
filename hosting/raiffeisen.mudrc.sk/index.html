@@ -57,15 +57,7 @@
   </header>
 
   <main>
-    <section id="hero" class="hero" hidden>
-      <p class="hero__brand">Raiffeisen</p>
-      <h1 class="hero__title" id="hero-account-name">Zita Koprlová</h1>
-      <p class="hero__lede">
-        Súkromný prehľad zostatkov, trvalých prevodov a pohybov.
-      </p>
-      <p class="hero__meta" id="hero-meta"></p>
-    </section>
-
+    <div id="view-overview" class="view view--overview">
     <section id="prehľad" class="panel panel--summary">
       <div class="panel__head">
         <h2>Prehľad</h2>
@@ -100,8 +92,9 @@
       </div>
       <div class="list list--dense" id="tx-list"></div>
     </section>
+    </div>
 
-    <section id="nastavenia" class="panel panel--settings">
+    <section id="nastavenia" class="panel panel--settings view view--settings" hidden>
       <div class="panel__head">
         <h2>Nastavenia</h2>
         <p>Tu spravujete údaje. Prehľad, účty a pohyby sú len na zobrazenie; trvalé prevody môžete pridať aj priamo v sekcii Prevody.</p>

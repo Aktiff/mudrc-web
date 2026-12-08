@@ -37,22 +37,67 @@
     loginError.textContent = msg || "";
   };
 
-  const goToOverview = () => {
-    const target = "#prehľad";
-    if (window.location.hash !== target) {
-      history.replaceState(null, "", window.location.pathname + window.location.search + target);
+  const viewOverview = document.getElementById("view-overview");
+  const viewSettings = document.getElementById("nastavenia");
+  const OVERVIEW_HASHES = new Set(["", "#", "#prehľad", "#ucty", "#prevody", "#pohyby"]);
+
+  const setNavActive = (hash) => {
+    const nav = document.querySelector(".topbar__nav");
+    if (!nav) return;
+    const normalized = !hash || hash === "#" ? "#prehľad" : hash;
+    nav.querySelectorAll("a[href^='#']").forEach((a) => {
+      const href = a.getAttribute("href") || "";
+      const active = href === normalized;
+      a.classList.toggle("is-active", active);
+      if (active) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+  };
+
+  const applyRoute = (opts = {}) => {
+    const { scroll = true, replace = false } = opts;
+    let hash = window.location.hash || "#prehľad";
+    if (!OVERVIEW_HASHES.has(hash) && hash !== "#nastavenia") {
+      hash = "#prehľad";
+      if (replace) {
+        history.replaceState(null, "", window.location.pathname + window.location.search + hash);
+      }
     }
-    const panel = document.getElementById("prehľad");
+    const settings = hash === "#nastavenia";
+    if (viewOverview) viewOverview.hidden = settings;
+    if (viewSettings) viewSettings.hidden = !settings;
+    setNavActive(hash);
+    if (!scroll) return;
+    if (settings) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    const id = decodeURIComponent(hash.replace(/^#/, "")) || "prehľad";
+    const panel = document.getElementById(id) || document.getElementById("prehľad");
     if (panel && typeof panel.scrollIntoView === "function") {
       panel.scrollIntoView({ block: "start" });
     }
   };
 
+  const goToOverview = () => {
+    const target = "#prehľad";
+    if (window.location.hash !== target) {
+      history.replaceState(null, "", window.location.pathname + window.location.search + target);
+    }
+    applyRoute({ scroll: true, replace: true });
+  };
+
   const showApp = () => {
     if (loginGate) loginGate.hidden = true;
     if (appShell) appShell.hidden = false;
+    if (window.location.hash === "#nastavenia") {
+      applyRoute({ scroll: true });
+      return;
+    }
     goToOverview();
   };
+
+  window.addEventListener("hashchange", () => applyRoute({ scroll: true }));
 
   const showLogin = () => {
     if (appShell) appShell.hidden = true;
@@ -174,8 +219,6 @@
   };
 
   const els = {
-    heroName: document.getElementById("hero-account-name"),
-    heroMeta: document.getElementById("hero-meta"),
     summary: document.getElementById("summary-grid"),
     accounts: document.getElementById("accounts-list"),
     standing: document.getElementById("standing-list"),
@@ -214,14 +257,9 @@
     f.note.value = state.settings.note || "";
   };
 
-  const renderHero = () => {
+  const renderTitle = () => {
     const s = state.settings;
-    els.heroName.textContent = s.displayName || "Zita Koprlová";
     document.title = `Raiffeisen · ${s.displayName || "Prehľad účtu"}`;
-    const bits = [s.holderName, s.bankLabel, s.iban].filter(Boolean);
-    els.heroMeta.textContent = bits.length
-      ? bits.join(" · ")
-      : "Doplňte údaje v nastaveniach — názov sa zobrazí tu.";
   };
 
   const totalBalance = () =>
@@ -389,7 +427,7 @@
   };
 
   const renderAll = () => {
-    renderHero();
+    renderTitle();
     renderSummary();
     renderAccounts();
     renderStanding();
@@ -665,7 +703,7 @@
     };
     save();
     renderAll();
-    setStatus("Nastavenia uložené. Názov sa zobrazil v prehľade.");
+    setStatus("Nastavenia uložené.");
   });
 
   els.exportBtn.addEventListener("click", () => {
