@@ -385,7 +385,7 @@
     if (!state.accounts.length) {
       els.accounts.innerHTML = emptyHtml("Zatiaľ žiadne účty.");
       if (els.manageAccounts) {
-        els.manageAccounts.innerHTML = emptyHtml("Žiadne účty na správu.");
+        els.manageAccounts.innerHTML = emptyHtml("Žiadne účty. Použite Pridať účet.");
       }
       return;
     }
