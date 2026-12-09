@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { isQuestionSlotEmpty, type QuizQuestionItem } from "@/lib/quiz-library";
-import { findCorrectOptionIndexes, optionLetter, parseEmbeddedOptions } from "@/lib/quiz-question-options";
+import {
+  findCorrectOptionIndexes,
+  formatOrderAnswerKey,
+  optionLetter,
+  parseEmbeddedOptions,
+} from "@/lib/quiz-question-options";
 import { displayQuestionNumber, sortQuizQuestions } from "@/lib/quiz-template";
 import MathText from "@/components/MathText";
 
@@ -15,7 +20,11 @@ function choicesOf(question: QuizQuestionItem): string[] {
 
 function answerLine(question: QuizQuestionItem): { letter: string; text: string } {
   const answer = question.answer.trim();
-  if (question.isOrderQuestion || question.isMatchQuestion) return { letter: "", text: answer || "bez odpovede" };
+  if (question.isOrderQuestion) {
+    const key = formatOrderAnswerKey(choicesOf(question), answer);
+    return { letter: key.letters, text: key.detail || "bez odpovede" };
+  }
+  if (question.isMatchQuestion) return { letter: "", text: answer || "bez odpovede" };
   const choices = choicesOf(question);
   if (choices.length && answer) {
     const indexes = findCorrectOptionIndexes(choices, answer);
@@ -109,18 +118,31 @@ export default function QuizAnswerKey({
                     <ul className="space-y-0.5 px-4 pb-3 border-t border-brand-border pt-2">
                       {list.map((question) => {
                         const line = answerLine(question);
+                        const orderKey = question.isOrderQuestion === true && Boolean(line.letter);
                         return (
-                          <li key={question.id} className="flex items-baseline gap-2 text-sm leading-snug">
-                            <span className="w-5 shrink-0 text-right tabular-nums font-semibold text-brand-muted">
+                          <li key={question.id} className="flex items-start gap-2 text-sm leading-snug">
+                            <span className="w-5 shrink-0 text-right tabular-nums font-semibold text-brand-muted pt-0.5">
                               {displayQuestionNumber(question)}
                             </span>
-                            {line.letter ? (
-                              <span className="shrink-0 font-bold text-brand-orange-readable">{line.letter}</span>
-                            ) : null}
-                            <MathText
-                              text={line.text}
-                              className={line.text === "bez odpovede" ? "text-brand-muted" : "text-brand-text"}
-                            />
+                            {orderKey ? (
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="font-bold text-brand-orange-readable">Správne: {line.letter}</p>
+                                <MathText
+                                  text={line.text}
+                                  className={line.text === "bez odpovede" ? "text-brand-muted" : "text-brand-text"}
+                                />
+                              </div>
+                            ) : (
+                              <>
+                                {line.letter ? (
+                                  <span className="shrink-0 font-bold text-brand-orange-readable">{line.letter}</span>
+                                ) : null}
+                                <MathText
+                                  text={line.text}
+                                  className={line.text === "bez odpovede" ? "text-brand-muted" : "text-brand-text"}
+                                />
+                              </>
+                            )}
                           </li>
                         );
                       })}

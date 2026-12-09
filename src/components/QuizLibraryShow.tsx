@@ -36,7 +36,14 @@ import {
   videoQuestionClipSeconds,
   type PresentationSlide,
 } from "@/lib/quiz-presentation";
-import { findCorrectOptionIndexes, getQuestionBodyText, getQuestionOptions, matchLetter, optionLetter } from "@/lib/quiz-question-options";
+import {
+  findCorrectOptionIndexes,
+  formatOrderAnswerKey,
+  getQuestionBodyText,
+  getQuestionOptions,
+  matchLetter,
+  optionLetter,
+} from "@/lib/quiz-question-options";
 import MathText from "@/components/MathText";
 import {
   findHomeQuizEvent,
@@ -462,6 +469,9 @@ function QuestionContent({
     question.isOrderQuestion || question.isMatchQuestion || phase !== "answer"
       ? []
       : findCorrectOptionIndexes(options, question.answer);
+  const orderAnswerText = question.isOrderQuestion
+    ? formatOrderAnswerKey(options, question.answer).text
+    : "";
   const imageHero = showImage && options.length === 0;
   const imageWithOptions = showImage && options.length > 0;
   const imageFocusedLayout = imageHero || imageWithOptions;
@@ -548,11 +558,15 @@ function QuestionContent({
         <div className={answerBoxClass}>
           <MathText
             as="p"
-            text={fixSlovakLineBreaks(question.answer)}
+            text={fixSlovakLineBreaks(question.isOrderQuestion ? orderAnswerText : question.answer)}
             className={`relative font-sans font-bold tracking-normal break-words normal-case leading-[1.45] py-[0.12em] ${
-              question.isMatchQuestion ? "text-left" : ""
+              question.isMatchQuestion || question.isOrderQuestion ? "text-left" : ""
             }`}
-            style={question.isMatchQuestion ? matchAnswerStyle(question.answer) : ANSWER_TEXT_STYLE}
+            style={
+              question.isMatchQuestion || question.isOrderQuestion
+                ? matchAnswerStyle(question.isOrderQuestion ? orderAnswerText : question.answer)
+                : ANSWER_TEXT_STYLE
+            }
           />
         </div>
       )}

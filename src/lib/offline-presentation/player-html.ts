@@ -178,7 +178,7 @@ button,select{font:inherit}
     return;
   }
 
-  var OPTION_LETTERS = ["A","B","C","D","E","F"];
+  var OPTION_LETTERS = ["A","B","C","D","E","F","G","H","I","J"];
   var roundLabels = {1:"15 otázok",2:"15 otázok",3:"15 otázok",4:"15 otázok"};
   var MAX_NEXT = 4;
   var NBSP = "\\u00A0";
@@ -258,6 +258,40 @@ button,select{font:inherit}
   }
 
   function matchLetter(i) { return String.fromCharCode(65 + i); }
+
+  function optionLetter(i) { return OPTION_LETTERS[i] || String(i + 1); }
+
+  function orderItemsFromAnswer(answer) {
+    return String(answer || "").split(/\\n+/).map(function (line) {
+      return line.replace(/^\\d+\\.\\s*/, "").trim();
+    }).filter(Boolean).slice(0, 10);
+  }
+
+  function formatOrderAnswerKey(options, answer) {
+    var items = orderItemsFromAnswer(answer);
+    if (!items.length) {
+      var fallback = String(answer || "").trim() || "bez odpovede";
+      return { letters: "", detail: fallback, text: fallback };
+    }
+    var shown = (options || []).map(function (o) { return String(o || "").trim(); }).filter(Boolean);
+    if (!shown.length) {
+      var plain = items.map(function (item, index) { return (index + 1) + ". " + item; }).join("\\n");
+      return { letters: "", detail: plain, text: plain };
+    }
+    var letters = [];
+    var lines = items.map(function (item, index) {
+      var key = item.toLocaleLowerCase("sk");
+      var letterIndex = shown.findIndex(function (option) {
+        return option.toLocaleLowerCase("sk") === key;
+      });
+      var letter = letterIndex >= 0 ? optionLetter(letterIndex) : "?";
+      letters.push(letter);
+      return (index + 1) + ". " + letter + " — " + item;
+    });
+    var sequence = letters.join(" ");
+    var detail = lines.join("\\n");
+    return { letters: sequence, detail: detail, text: "Správne: " + sequence + "\\n" + detail };
+  }
 
   function visibleRuleTexts(value) {
     if (!Array.isArray(value)) return [];
@@ -892,6 +926,7 @@ button,select{font:inherit}
     if (phase === "answer") {
       var ans = (question.answer || "").trim();
       if (!ans && question.musicArtist && question.musicTitle) ans = question.musicArtist + " — " + question.musicTitle;
+      if (question.isOrderQuestion && ans) ans = formatOrderAnswerKey(options, ans).text;
       if (options.length && !correct.length && ans) footer += '<div class="answer">'+mathHtml(ans)+"</div>";
       if (!options.length) footer += '<div class="answer">'+mathHtml(ans || "—")+"</div>";
     }
