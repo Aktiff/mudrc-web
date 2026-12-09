@@ -2,10 +2,10 @@ import { resolveMediaSrc } from "@/lib/media-url";
 import { isQuestionSlotEmpty, type QuizQuestionItem } from "@/lib/quiz-library";
 import {
   findCorrectOptionIndexes,
+  formatOrderAnswerKey,
   getQuestionBodyText,
   matchPairsFromQuiz,
   optionLetter,
-  orderItemsFromAnswer,
   parseEmbeddedOptions,
 } from "@/lib/quiz-question-options";
 import { displayQuestionNumber, sortQuizQuestions } from "@/lib/quiz-template";
@@ -117,7 +117,10 @@ function questionBody(question: QuizQuestionItem): string {
 function choiceLines(question: QuizQuestionItem): string[] {
   const stored = (question.options ?? []).map((option) => option.trim()).filter(Boolean);
   const choices = stored.length ? stored : parseEmbeddedOptions(question.body).options;
-  if (!choices.length || question.isOrderQuestion || question.isMatchQuestion) return [];
+  if (!choices.length || question.isMatchQuestion) return [];
+  if (question.isOrderQuestion) {
+    return choices.map((choice, index) => `${optionLetter(index)}) ${choice}`);
+  }
   const correct = new Set(findCorrectOptionIndexes(choices, question.answer));
   return choices.map((choice, index) => {
     const mark = correct.has(index) ? "  ← správne" : "";
@@ -132,8 +135,8 @@ function answerText(question: QuizQuestionItem): string {
     if (artist && title) return `${artist} — ${title}`;
   }
   if (question.isOrderQuestion) {
-    const items = orderItemsFromAnswer(question.answer);
-    if (items.length) return items.map((item, index) => `${index + 1}. ${item}`).join("\n");
+    const key = formatOrderAnswerKey(question.options, question.answer);
+    if (key.text.trim()) return key.text;
   }
   if (question.isMatchQuestion) {
     const pairs = matchPairsFromQuiz(question.options ?? [], question.matchRight ?? [], question.answer);

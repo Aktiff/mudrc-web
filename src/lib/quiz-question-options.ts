@@ -1,7 +1,7 @@
 import type { QuizQuestionItem } from "@/lib/quiz-library";
 
 const OPTION_LINE = /^[A-F]\)\s*(.+)$/i;
-const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
+const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"] as const;
 
 export function parseEmbeddedOptions(body: string): { questionText: string; options: string[] } {
   const lines = body.split("\n");
@@ -518,6 +518,47 @@ export function orderItemsFromAnswer(answer: string): string[] {
     .map((line) => line.replace(/^\d+\.\s*/, "").trim())
     .filter(Boolean)
     .slice(0, ORDER_OPTION_MAX);
+}
+
+/** Index of a correct-order item among the player-facing shuffled options (A/B/C…). */
+export function orderItemOptionIndex(options: string[], item: string): number {
+  const key = item.trim().toLocaleLowerCase("sk");
+  if (!key) return -1;
+  return options.findIndex((option) => option.trim().toLocaleLowerCase("sk") === key);
+}
+
+/**
+ * Answer-key view for ordering questions: letter sequence as shown to players
+ * plus numbered lines like `1. B — Joey` so teams writing “A C D B” can be graded.
+ */
+export function formatOrderAnswerKey(
+  options: string[] | undefined | null,
+  answer: string
+): { letters: string; detail: string; text: string } {
+  const items = orderItemsFromAnswer(answer);
+  if (!items.length) {
+    const fallback = answer.trim() || "bez odpovede";
+    return { letters: "", detail: fallback, text: fallback };
+  }
+
+  const shown = (options ?? []).map((option) => option.trim()).filter(Boolean);
+  if (!shown.length) {
+    const detail = formatOrderAnswer(items);
+    return { letters: "", detail, text: detail };
+  }
+
+  const rows = items.map((item, index) => {
+    const letterIndex = orderItemOptionIndex(shown, item);
+    const letter = letterIndex >= 0 ? optionLetter(letterIndex) : "?";
+    return { letter, item, line: `${index + 1}. ${letter} — ${item}` };
+  });
+  const letters = rows.map((row) => row.letter).join(" ");
+  const detail = rows.map((row) => row.line).join("\n");
+  return {
+    letters,
+    detail,
+    text: `Správne: ${letters}\n${detail}`,
+  };
 }
 
 export function shuffleOrderItems(items: string[]): string[] {
