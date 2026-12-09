@@ -153,6 +153,36 @@
     if (appReady) return;
     appReady = true;
 
+  // Stable seed IDs — also used to merge into existing localStorage without duplicates.
+  const SEED_ACCOUNT_ID = "seed-account-bezny";
+  const SEED_TRANSACTIONS = [
+    {
+      id: "seed-tx-2026-12-09-43540",
+      description: "Príjem",
+      amount: 435.4,
+      date: "2026-12-09",
+      category: "Príjem",
+      accountId: SEED_ACCOUNT_ID,
+    },
+    {
+      id: "seed-tx-2026-12-09-54850",
+      description: "Príjem",
+      amount: 548.5,
+      date: "2026-12-09",
+      category: "Príjem",
+      accountId: SEED_ACCOUNT_ID,
+    },
+  ];
+  const SEED_INCOME_TOTAL = SEED_TRANSACTIONS.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+  const seedAccount = (balance = SEED_INCOME_TOTAL) => ({
+    id: SEED_ACCOUNT_ID,
+    name: "Bežný účet",
+    type: "bezny",
+    iban: "",
+    balance: Number(balance) || 0,
+  });
+
   const defaultState = () => ({
     settings: {
       displayName: "Zita Koprlová",
@@ -162,9 +192,9 @@
       currency: "EUR",
       note: "",
     },
-    accounts: [],
+    accounts: [seedAccount(SEED_INCOME_TOTAL)],
     standingOrders: [],
-    transactions: [],
+    transactions: SEED_TRANSACTIONS.map((t) => ({ ...t })),
     cards: [],
   });
 
@@ -193,30 +223,72 @@
     return d.toLocaleDateString("sk-SK");
   };
 
+  /** Merge missing seed príjmy into persisted state; bump account balance only for newly inserted rows. */
+  const applySeedMigrations = (incoming) => {
+    const next = {
+      ...incoming,
+      accounts: Array.isArray(incoming.accounts) ? [...incoming.accounts] : [],
+      transactions: Array.isArray(incoming.transactions) ? [...incoming.transactions] : [],
+    };
+    const existingIds = new Set(next.transactions.map((t) => t.id));
+    const missing = SEED_TRANSACTIONS.filter((t) => !existingIds.has(t.id));
+    if (!missing.length) return { state: next, changed: false };
+
+    let target =
+      next.accounts.find((a) => a.id === SEED_ACCOUNT_ID) ||
+      next.accounts.find((a) => a.type !== "sporenie") ||
+      next.accounts[0];
+
+    if (!target) {
+      target = seedAccount(0);
+      next.accounts = [target];
+    }
+
+    const bump = missing.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    next.accounts = next.accounts.map((a) =>
+      a.id === target.id
+        ? { ...a, balance: Math.round(((Number(a.balance) || 0) + bump) * 100) / 100 }
+        : a
+    );
+
+    next.transactions = [
+      ...missing.map((t) => ({ ...t, accountId: target.id })),
+      ...next.transactions,
+    ];
+    return { state: next, changed: true };
+  };
+
   const load = () => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultState();
+      if (!raw) return { state: defaultState(), seeded: true };
       const parsed = JSON.parse(raw);
-      return {
+      const base = {
         ...defaultState(),
         ...parsed,
         settings: { ...defaultState().settings, ...(parsed.settings || {}) },
         accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
         standingOrders: Array.isArray(parsed.standingOrders) ? parsed.standingOrders : [],
+        // Existing localStorage rows win; seed merge below only fills missing stable IDs.
         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
         cards: Array.isArray(parsed.cards) ? parsed.cards : [],
       };
+      const migrated = applySeedMigrations(base);
+      return { state: migrated.state, seeded: migrated.changed };
     } catch {
-      return defaultState();
+      return { state: defaultState(), seeded: true };
     }
   };
 
-  let state = load();
+  const loaded = load();
+  let state = loaded.state;
 
   const save = () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   };
+
+  // Fresh install or newly merged seed príjmy → persist so Pohyby survive reload.
+  if (loaded.seeded) save();
 
   const els = {
     summary: document.getElementById("summary-grid"),
