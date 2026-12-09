@@ -3,6 +3,13 @@
 Statický osobný dashboard (Slovak UI) pre zostatky, trvalé prevody a pohyby.
 Údaje sa ukladajú **len v `localStorage`** prehliadača — žiadne bankové API ani serverový backend.
 
+### Seed / localStorage
+
+- Predvolený stav v `app.js` obsahuje **Bežný účet** a dva príjmy z **9. 12. 2026** (+435,40 € a +548,50 €). Zostatok účtu = súčet týchto príjmov (983,90 €), lebo Prehľad sčítava `accounts[].balance`, nie pohyby.
+- Pri **prvom načítaní** (prázdny `localStorage`) sa seed uloží automaticky.
+- Ak už `localStorage` existuje, **používateľské záznamy majú prednosť**. Chýbajúce seed pohyby (stabilné `id`) sa doplnia pri loade a zostatok cieľového bežného účtu sa zvýši len o novo pridané sumy.
+- Ak v prehliadači ostávajú staré údaje bez týchto príjmov a migrácia neprebehla (veľmi starý cache/súbor), stačí hard refresh; prípadne **Vymazať všetko** / reimport JSON v Nastaveniach.
+
 Rovnaký hostingový vzor ako `hosting/media.mudrc.sk`: súbory idú na HostCreators (FTP → `public_html` subdomény).
 
 ## Súbory na upload
