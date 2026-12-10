@@ -1,0 +1,17 @@
+{
+  "users": [],
+  "entries": [],
+  "deaths": {},
+  "contest": {
+    "id": "contest-1",
+    "title": "Ktorá celebrita umrie prvá?",
+    "status": "open",
+    "pickCount": 3,
+    "winnerWikidataId": null,
+    "winnerName": null,
+    "winnerUserIds": [],
+    "settledAt": null,
+    "announcementSentAt": null,
+    "lastPollAt": null
+  }
+}
