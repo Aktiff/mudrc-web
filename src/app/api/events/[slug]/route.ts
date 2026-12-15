@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { toPublicEvent } from "@/lib/public-events";
 import { getEventsStorageMeta, readEvents } from "@/lib/storage";
 import { collapseLeagueTable, leagueMergeGroups } from "@/lib/team-links";
 import { readTeamLinkRecords } from "@/lib/venue-teams";
@@ -12,8 +13,9 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
   const event = data.events.find((e) => e.slug === params.slug);
   if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const groups = leagueMergeGroups(await readTeamLinkRecords());
-  const leagueTable = collapseLeagueTable(event.leagueTable ?? [], groups);
-  return NextResponse.json({ ...event, leagueTable, _storage: storage }, {
+  const publicEvent = toPublicEvent(event);
+  const leagueTable = collapseLeagueTable(publicEvent.leagueTable ?? [], groups);
+  return NextResponse.json({ ...publicEvent, leagueTable, _storage: storage }, {
     headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
   });
 }

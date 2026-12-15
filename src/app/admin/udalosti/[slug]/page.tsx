@@ -25,9 +25,9 @@ import RegistrationShareList from "@/components/admin/RegistrationShareList";
 import QuizTypeField from "@/components/admin/QuizTypeField";
 import { DEFAULT_QUIZ_TYPE, normalizeQuizTypeLabel, quizTypeFromLibraryTitle, quizTypeOrDefault, rememberQuizTypes, STANDARD_QUIZ_TYPES, splitVenueQuizType, venueQuizLabel } from "@/lib/quiz-type";
 import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton";
-import FutureQuizPanel from "@/components/admin/FutureQuizPanel";
+import AdminNotePanel from "@/components/admin/AdminNotePanel";
 import ModeratorGrantsPanel from "@/components/admin/ModeratorGrantsPanel";
-import { futureQuizMatchesDate, groupRegistrationsByTerm, nearestUpcomingNight, normalizeFutureQuizzes, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets, registrationTermChoices } from "@/lib/future-quizzes";
+import { futureQuizMatchesDate, groupRegistrationsByTerm, nearestUpcomingNight, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets } from "@/lib/future-quizzes";
 import { RuleListEditor } from "@/components/admin/RuleListEditor";
 import { normalizeQuizRules } from "@/lib/quiz-rules";
 import {
@@ -74,7 +74,7 @@ function normalizeEvent(ev: QuizEvent): QuizEvent {
     leagueTable: sortLeagueTable(ev.leagueTable ?? []),
     rules: normalizeQuizRules(ev.rules),
     specialRules: normalizeQuizRules(ev.specialRules),
-    futureQuizzes: ev.futureQuizzes ?? [],
+    adminNote: typeof ev.adminNote === "string" ? ev.adminNote : "",
   };
 }
 
@@ -231,9 +231,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
   const [clearingRegs, setClearingRegs] = useState(false);
   const [newRegTeamName, setNewRegTeamName] = useState("");
   const [newRegPhone, setNewRegPhone] = useState("");
-  const [newRegTerm, setNewRegTerm] = useState("");
   const [movingRegId, setMovingRegId] = useState<string | null>(null);
-  const regTermTouched = useRef(false);
   const [newRegPlayers, setNewRegPlayers] = useState<number | "">("");
   const [addingReg, setAddingReg] = useState(false);
   const [pollAdmin, setPollAdmin] = useState<PollAdminState | null>(null);
@@ -326,12 +324,9 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       return;
     }
     const data = await res.json();
-    const extras = normalizeFutureQuizzes(form.futureQuizzes);
-    const targetIsExtra = extras.some((quiz) => futureQuizMatchesDate(quiz, quizDate));
     const regs = ((data.registrations ?? []) as EventRegistration[]).filter((reg) => {
       if (!reg.teamName?.trim()) return false;
       const regDate = reg.quizDate?.trim() ?? "";
-      if (targetIsExtra) return regDate !== "" && futureQuizMatchesDate({ id: "", date: regDate }, quizDate);
       if (!regDate) return true;
       return futureQuizMatchesDate({ id: "", date: regDate }, form.date);
     });
@@ -485,31 +480,13 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
     [registrations, form]
   );
   const visibleRegistrationGroups = useMemo(
-    () => registrationGroupsForTerm(registrationGroups, newRegTerm),
-    [registrationGroups, newRegTerm]
+    () => registrationGroupsForTerm(registrationGroups, ""),
+    [registrationGroups]
   );
-  const termChoices = useMemo(
-    () => registrationTermChoices({ date: form.date, quizType: form.quizType, futureQuizzes: form.futureQuizzes }),
-    [form.date, form.quizType, form.futureQuizzes]
-  );
-  const otherRegistrationGroups = useMemo(() => {
+  const strandedRegistrationGroups = useMemo(() => {
     const shown = new Set(visibleRegistrationGroups.map((group) => group.key));
     return registrationGroups.filter((group) => group.registrations.length > 0 && !shown.has(group.key));
   }, [registrationGroups, visibleRegistrationGroups]);
-  const selectableOtherGroups = useMemo(
-    () =>
-      otherRegistrationGroups.filter((group) =>
-        termChoices.some((choice) => futureQuizMatchesDate({ id: "", date: choice.date }, group.date))
-      ),
-    [otherRegistrationGroups, termChoices]
-  );
-  const strandedRegistrationGroups = useMemo(
-    () =>
-      otherRegistrationGroups.filter(
-        (group) => !termChoices.some((choice) => futureQuizMatchesDate({ id: "", date: choice.date }, group.date))
-      ),
-    [otherRegistrationGroups, termChoices]
-  );
   const displayedRegistrationGroups = useMemo(
     () => [...visibleRegistrationGroups, ...strandedRegistrationGroups],
     [visibleRegistrationGroups, strandedRegistrationGroups]
@@ -524,28 +501,15 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
   );
   const nearestNight = useMemo(() => nearestUpcomingNight(form), [form]);
   const nearestRegsOpen = nearestNight ? nearestNight.registrationOpen : form.registrationOpen !== false;
-  const nearestRegButton = nearestNight?.extraId
-    ? `${nearestRegsOpen ? "Vypnúť" : "Zapnúť"} registrácie · ${nearestNight.date}`
-    : nearestRegsOpen
-      ? "Vypnúť registrácie"
-      : "Zapnúť registrácie";
-
-  useEffect(() => {
-    if (regTermTouched.current || !form.date) return;
-    const nearest = termChoices[0];
-    if (nearest) setNewRegTerm(nearest.value);
-  }, [form.date, termChoices]);
+  const nearestRegButton = nearestRegsOpen ? "Vypnúť registrácie" : "Zapnúť registrácie";
 
   useEffect(() => {
     if (!isNew) {
       loadEventFromServer(params.slug).then((ev) => {
         if (!ev) return;
         const locked = registrationOpenLock.current;
-        setForm((current) => {
+        setForm(() => {
           const next = normalizeEvent(locked === null ? ev : { ...ev, registrationOpen: locked });
-          const local = current.futureQuizzes ?? [];
-          const remote = next.futureQuizzes ?? [];
-          if (local.length > remote.length) next.futureQuizzes = local;
           setExternalEventEnabled(isExternalEvent(next));
           return next;
         });
@@ -558,7 +522,6 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         const used = events.flatMap((event) => [
           splitVenueQuizType(event.venue, event.quizType).quizType || event.quizType,
           ...(event.pastResults ?? []).map((result) => result.quizType),
-          ...(event.futureQuizzes ?? []).map((quiz) => quiz.quizType),
         ]);
         setKnownQuizTypes((current) => rememberQuizTypes([...current, ...used]));
       })
@@ -907,7 +870,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
           teamName,
           players: clamped,
           phone: newRegPhone.trim() || "—",
-          quizDate: newRegTerm || form.date,
+          quizDate: form.date,
           eventDate: form.date,
         }),
       });
@@ -1106,32 +1069,10 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
     }
   };
 
-  const toggleRegistrationOpen = async (target: "nearest" | "main" = "nearest") => {
-    const night = nearestUpcomingNight(form);
-    const open = target === "nearest" && night ? night.registrationOpen : form.registrationOpen !== false;
+  const toggleRegistrationOpen = async () => {
+    const open = form.registrationOpen !== false;
     const newOpen = !open;
-    const when = target === "nearest" && night ? `${formatEventDateLabel(night.date)} · ${night.quizType}` : `${formatEventDateLabel(form.date)} · ${quizTypeOrDefault(form.quizType)}`;
-    if (target === "nearest" && night?.extraId) {
-      if (isNew) return;
-      const res = await fetch(`/api/admin/events/${params.slug}/dalsi-termin`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: night.extraId, registrationOpen: newOpen }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setMsg({ text: typeof data.error === "string" ? data.error : "Chyba pri ukladaní", ok: false });
-        return;
-      }
-      setForm((current) => ({ ...current, futureQuizzes: normalizeFutureQuizzes(data.futureQuizzes) }));
-      setMsg({
-        text: newOpen
-          ? `Registrácie na ${when} sú zapnuté. Bežný kvíz ostal bez zmeny.`
-          : `Registrácie na ${when} sú vypnuté. Bežný kvíz ostal bez zmeny.`,
-        ok: true,
-      });
-      return;
-    }
+    const when = `${formatEventDateLabel(form.date)} · ${quizTypeOrDefault(form.quizType)}`;
     registrationOpenLock.current = newOpen;
     setForm((f) => ({ ...f, registrationOpen: newOpen }));
     setMsg({
@@ -1677,19 +1618,10 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               </span>
             </span>
           </label>
-          {!isNew && (
-            <FutureQuizPanel
-              slug={params.slug}
-              eventDate={form.date}
-              eventTime={form.time}
-              quizzes={form.futureQuizzes ?? []}
-              knownTypes={quizTypeChoices}
-              onRemember={rememberQuizType}
-              venueRules={normalizeQuizRules(form.rules)}
-              onChange={(futureQuizzes) => set("futureQuizzes", futureQuizzes)}
-              onMessage={(text, ok) => setMsg({ text, ok })}
-            />
-          )}
+          <AdminNotePanel
+            value={form.adminNote ?? ""}
+            onChange={(adminNote) => set("adminNote", adminNote)}
+          />
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="label">Min. hráčov v tíme</label>
@@ -2022,17 +1954,9 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
             <div className="text-brand-muted text-sm space-y-2">
               <p>
                 {nearestRegsOpen
-                  ? `Registrácie${nearestNight ? ` na ${formatEventDateLabel(nearestNight.date)} · ${nearestNight.quizType}` : ""} sú otvorené — nové tímy sa môžu prihlásiť cez web.`
-                  : `Registrácie${nearestNight ? ` na ${formatEventDateLabel(nearestNight.date)} · ${nearestNight.quizType}` : ""} sú zatvorené — na webe sa zobrazí „Kvíz je plný“.`}
+                  ? `Registrácie na ${formatEventDateLabel(form.date)} · ${quizTypeOrDefault(form.quizType)} sú otvorené — nové tímy sa môžu prihlásiť cez web.`
+                  : `Registrácie na ${formatEventDateLabel(form.date)} · ${quizTypeOrDefault(form.quizType)} sú zatvorené — na webe sa zobrazí „Kvíz je plný“.`}
               </p>
-              {nearestNight?.extraId ? (
-                <p>
-                  Bežný kvíz {formatEventDateLabel(form.date)} má registrácie {form.registrationOpen === false ? "vypnuté" : "zapnuté"}. Na webe sa ukáže až keď bude najbližší.
-                  <button type="button" onClick={() => void toggleRegistrationOpen("main")} className="ml-2 font-semibold text-brand-orange-readable hover:underline">
-                    {form.registrationOpen === false ? "Zapnúť bežný kvíz" : "Vypnúť bežný kvíz"}
-                  </button>
-                </p>
-              ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
               <Link
@@ -2060,26 +1984,6 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
           {!isExternal && (
           <div className="mb-6 pb-6 border-b border-brand-border space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-brand-muted">Pridať tím (telefón / na mieste)</p>
-            {termChoices.length > 1 && (
-              <div className="max-w-md">
-                <label className="label">Termín</label>
-                <select
-                  className="input"
-                  value={newRegTerm}
-                  onChange={(e) => {
-                    regTermTouched.current = true;
-                    setNewRegTerm(e.target.value);
-                  }}
-                  aria-label="Termín kvízu"
-                >
-                  {termChoices.map((choice) => (
-                    <option key={choice.date || "main"} value={choice.value}>
-                      {choice.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
             <div className="grid gap-3 sm:grid-cols-[1fr_minmax(7rem,9rem)_minmax(9rem,11rem)_auto] sm:items-end">
               <div>
                 <label className="label">Názov tímu</label>
@@ -2126,7 +2030,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               </button>
             </div>
             <p className="text-brand-muted text-xs">
-              Funguje aj keď sú registrácie na webe vypnuté. Rovnaký názov tímu sa dá prihlásiť na iný termín. Zoznamy nižšie sú len pre vybraný termín.
+              Funguje aj keď sú registrácie na webe vypnuté. Zoznam nižšie je pre aktuálny termín podniku.
             </p>
           </div>
           )}
@@ -2185,32 +2089,9 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               ) : null}
             </div>
           )}
-          {selectableOtherGroups.length > 0 && (
+          {strandedRegistrationGroups.length > 0 && (
             <p className="text-sm text-brand-muted mb-4">
-              {selectableOtherGroups.map((group) => {
-                const count = group.registrations.length;
-                const word = count === 1 ? "registrácia" : count < 5 ? "registrácie" : "registrácií";
-                const choice = termChoices.find((item) => futureQuizMatchesDate({ id: "", date: item.date }, group.date));
-                return (
-                  <span key={group.key} className="block">
-                    Na termíne <span className="font-semibold text-brand-text">{group.title}</span>{" "}
-                    {count >= 2 && count <= 4 ? "sú" : "je"} ešte {count} {word}.
-                    {choice ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          regTermTouched.current = true;
-                          setNewRegTerm(choice.value);
-                        }}
-                        className="ml-2 font-semibold text-brand-orange-readable hover:underline"
-                      >
-                        Prepnúť termín
-                      </button>
-                    ) : null}
-                  </span>
-                );
-              })}
-              Prepni termín v poli vyššie, ak ich chceš vidieť.
+              Nižšie sú staršie prihlášky na iný dátum (po zrušení ďalších termínov). Presuň ich na aktuálny termín alebo ich vymaž — nie sú otvorené na webe.
             </p>
           )}
           {regsLoading && <p className="text-brand-muted text-sm">Načítavam...</p>}
@@ -2244,10 +2125,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                           moving={movingRegId === r.id}
                           moves={moveTargets.map((target) => ({
                             key: target.date,
-                            label:
-                              moveTargets.length === 1
-                                ? "Presunúť do druhej registrácie"
-                                : `Presunúť na ${target.label}`,
+                            label: "Presunúť na aktuálny termín",
                             onMove: () => void moveRegistration(r.id, r.teamName, target.date, target.label),
                           }))}
                           onAdjust={(delta) => void adjustRegistrationPlayers(r.id, delta)}

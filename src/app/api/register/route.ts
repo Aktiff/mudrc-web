@@ -12,7 +12,7 @@ import {
 } from "@/lib/storage";
 import { isRegistrationOpen } from "@/lib/data";
 import { isExternalEvent } from "@/lib/event-normalize";
-import { findFutureQuiz, futureQuizMatchesDate } from "@/lib/future-quizzes";
+import { futureQuizMatchesDate } from "@/lib/future-quizzes";
 import { listGrantedEventSlugs } from "@/lib/moderator-grants";
 import { triggerFinanceSyncWebhook } from "@/lib/finance-webhook";
 import { sendRegistrationEmail } from "@/lib/registration-email";
@@ -45,21 +45,17 @@ export async function POST(req: NextRequest) {
         );
       }
       nearestDate = event.date;
-      const extra = term ? findFutureQuiz(event, term) : null;
-      const isNearest = !term || futureQuizMatchesDate({ id: "", date: event.date }, term);
-      if (extra) {
-        if (extra.registrationOpen === false) {
-          return NextResponse.json({ error: "Registrácie na tento termín sú uzavreté." }, { status: 403 });
-        }
-        storedQuizDate = extra.date;
-      } else if (isNearest) {
-        if (!isRegistrationOpen(event)) {
-          return NextResponse.json({ error: "Registrácie sú uzavreté — kvíz je plný." }, { status: 403 });
-        }
-        storedQuizDate = event.date;
-      } else {
-        return NextResponse.json({ error: "Tento termín v podniku nie je." }, { status: 400 });
+      const isActiveTerm = !term || futureQuizMatchesDate({ id: "", date: event.date }, term);
+      if (!isActiveTerm) {
+        return NextResponse.json(
+          { error: "Tento termín v podniku nie je. Registrácia je len na aktuálny kvíz." },
+          { status: 400 }
+        );
       }
+      if (!isRegistrationOpen(event)) {
+        return NextResponse.json({ error: "Registrácie sú uzavreté — kvíz je plný." }, { status: 403 });
+      }
+      storedQuizDate = event.date;
     }
   }
 
