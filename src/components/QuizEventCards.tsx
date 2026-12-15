@@ -64,9 +64,7 @@ export default function QuizEventCards({ events }: { events: QuizEvent[] }) {
         {sortedEvents.map((event, eventIndex) => {
           const external = isExternalEvent(event);
           const externalHref = eventExternalUrl(event);
-          const detailHref = event.termQuery
-            ? `${eventPath(event)}?termin=${encodeURIComponent(event.termQuery)}`
-            : eventPath(event);
+          const detailHref = eventPath(event);
           const cardClassName = "card group cursor-pointer block";
           const cardBody = (
             <>
@@ -175,7 +173,7 @@ export default function QuizEventCards({ events }: { events: QuizEvent[] }) {
           minPlayers={activeEvent.minPlayers}
           maxPlayers={activeEvent.maxPlayers}
           teamSuggestions={activeTeamSuggestions}
-          quizDate={activeEvent.termQuery || activeEvent.date}
+          quizDate={activeEvent.date}
           whenLabel={`${formatEventDateLabel(activeEvent.date)} · ${quizTypeOrDefault(activeEvent.quizType)}`}
           onClose={() => setModalKey(null)}
         />

@@ -1,7 +1,7 @@
 import { addDaysToSkDate, formatEventDateLabel, parseSkEventDateTime, type FutureQuiz, type QuizEvent } from "@/lib/data";
 import { normalizeDateKey } from "@/lib/quiz-result-key";
 import { normalizeQuizRules } from "@/lib/quiz-rules";
-import { isGeneralQuizType, quizTypeOrDefault } from "@/lib/quiz-type";
+import { quizTypeOrDefault } from "@/lib/quiz-type";
 
 export const FUTURE_QUIZ_LIMIT = 8;
 
@@ -91,28 +91,22 @@ export type UpcomingNight = {
   extraId?: string;
 };
 
+/**
+ * One active night per venue: the current event date only.
+ * Special/next-quiz extras (`futureQuizzes`) are retired and never listed.
+ */
 export function upcomingNights(event: Pick<QuizEvent, "date" | "time" | "quizType" | "registrationOpen" | "futureQuizzes">): UpcomingNight[] {
   const today = todayStamp();
-  const nights: UpcomingNight[] = [];
   const mainDay = calendarDay(event.date);
-  if (mainDay !== null && mainDay >= today) {
-    nights.push({
+  if (mainDay === null || mainDay < today) return [];
+  return [
+    {
       date: event.date,
       time: event.time,
       quizType: quizTypeOrDefault(event.quizType),
       registrationOpen: event.registrationOpen !== false,
-    });
-  }
-  for (const extra of upcomingFutureQuizzes(event)) {
-    nights.push({
-      date: extra.date,
-      time: extra.time || event.time,
-      quizType: quizTypeOrDefault(extra.quizType),
-      registrationOpen: extra.registrationOpen !== false,
-      extraId: extra.id,
-    });
-  }
-  return nights.sort((a, b) => (calendarDay(a.date) ?? 0) - (calendarDay(b.date) ?? 0));
+    },
+  ];
 }
 
 export function nearestUpcomingNight(
@@ -121,40 +115,21 @@ export function nearestUpcomingNight(
   return upcomingNights(event)[0] ?? null;
 }
 
-/**
- * Public listing nights for an active event.
- * - Always show the nearest upcoming night (any quiz type, any months ahead).
- * - Extra special (non-general) terms also stay listed while upcoming — no month horizon.
- * - Extra general “Všeobecný kvíz” nights stay hidden so only the nearest regular night cards.
- */
+/** Public listing: only the current venue term (no parallel special/next-quiz cards). */
 export function visiblePublicNights(
   event: Pick<QuizEvent, "date" | "time" | "quizType" | "registrationOpen" | "futureQuizzes">
 ): UpcomingNight[] {
-  const nights = upcomingNights(event);
-  const nearest = nights[0];
-  if (!nearest) return [];
-  return nights.filter((night) => {
-    const day = calendarDay(night.date);
-    if (day === null) return false;
-    if (calendarDay(nearest.date) === day) return true;
-    return !isGeneralQuizType(night.quizType);
-  });
+  return upcomingNights(event);
 }
 
-/** Ďalší bežný termín o 7 alebo 14 dní. Špeciálne dátumy preskočí, aby neprepísali popis udalosti. */
+/** Ďalší bežný termín o 7 alebo 14 dní. */
 export function nextGeneralDateSkippingSpecials(
   playedDate: string,
-  extras: FutureQuiz[],
+  _extras: FutureQuiz[] | undefined,
   intervalDays = 14
 ): string | null {
   const step = intervalDays === 7 ? 7 : 14;
-  let advanced = addDaysToSkDate(playedDate, step);
-  while (advanced) {
-    const day = advanced;
-    if (!extras.some((quiz) => futureQuizMatchesDate(quiz, day))) break;
-    advanced = addDaysToSkDate(day, step);
-  }
-  return advanced;
+  return addDaysToSkDate(playedDate, step);
 }
 
 export function upcomingFutureQuizzes(event: Pick<QuizEvent, "futureQuizzes">): FutureQuiz[] {
@@ -169,21 +144,8 @@ export function upcomingFutureQuizzes(event: Pick<QuizEvent, "futureQuizzes">): 
 export function publicQuizCards(events: QuizEvent[]): PublicQuizCard[] {
   const cards: PublicQuizCard[] = [];
   for (const event of events) {
-    for (const night of visiblePublicNights(event)) {
-      if (!night.extraId) {
-        cards.push({ ...event, listingKey: event.slug });
-        continue;
-      }
-      cards.push({
-        ...event,
-        listingKey: `${event.slug}:${night.extraId}`,
-        date: night.date,
-        time: night.time,
-        quizType: night.quizType,
-        registrationOpen: night.registrationOpen,
-        termQuery: night.date,
-      });
-    }
+    if (visiblePublicNights(event).length === 0) continue;
+    cards.push({ ...event, listingKey: event.slug });
   }
   return cards.sort((a, b) => {
     const aTime = parseSkEventDateTime(a.date, a.time)?.getTime() ?? Number.POSITIVE_INFINITY;
@@ -192,19 +154,9 @@ export function publicQuizCards(events: QuizEvent[]): PublicQuizCard[] {
   });
 }
 
-export function eventForPublicTerm(event: QuizEvent, termin: string | undefined): QuizEvent {
-  const extra = findFutureQuiz(event, termin);
-  if (!extra) return event;
-  return {
-    ...event,
-    date: extra.date,
-    time: extra.time || event.time,
-    quizType: extra.quizType,
-    registrationOpen: extra.registrationOpen !== false,
-    thematic: normalizeQuizRules(extra.specialRules).some((rule) => !rule.hidden && rule.text.trim()),
-    specialRules: normalizeQuizRules(extra.specialRules),
-    ...(Array.isArray(extra.rules) ? { rules: normalizeQuizRules(extra.rules) } : {}),
-  };
+/** @deprecated Special terms removed — always returns the base event. */
+export function eventForPublicTerm(event: QuizEvent, _termin?: string | undefined): QuizEvent {
+  return event;
 }
 
 export type RegistrationTermGroup<T> = {
@@ -214,33 +166,30 @@ export type RegistrationTermGroup<T> = {
   registrations: T[];
 };
 
-/** Prázdny dátum patrí najbližšiemu kvízu. Ostatné termíny ostanú vo vlastnej skupine. */
+/**
+ * Active term = `event.date` (empty quizDate counts as active).
+ * Leftover rows on other dates stay in stray groups for admin visibility — they are not
+ * registrable terms and do not create a second open registration.
+ */
 export function groupRegistrationsByTerm<T extends { quizDate?: string }>(
   registrations: T[],
   event: Pick<QuizEvent, "date" | "quizType" | "futureQuizzes">
 ): RegistrationTermGroup<T>[] {
-  const extras = normalizeFutureQuizzes(event.futureQuizzes);
-  const byExtra = new Map(extras.map((quiz) => [quiz.id, [] as T[]]));
   const nearest: T[] = [];
   const stray = new Map<string, { date: string; list: T[] }>();
 
   for (const reg of registrations) {
     const term = reg.quizDate?.trim() ?? "";
-    const extra = term ? extras.find((quiz) => futureQuizMatchesDate(quiz, term)) : undefined;
-    if (extra) {
-      byExtra.get(extra.id)?.push(reg);
+    if (!term || futureQuizMatchesDate({ id: "", date: term }, event.date)) {
+      nearest.push(reg);
       continue;
     }
-    if (term && !futureQuizMatchesDate({ id: "", date: term }, event.date)) {
-      const canonical = canonicalSkDate(term);
-      const date = canonical ?? term;
-      const key = normalizeDateKey(date) || date;
-      const row = stray.get(key) ?? { date, list: [] };
-      row.list.push(reg);
-      stray.set(key, row);
-      continue;
-    }
-    nearest.push(reg);
+    const canonical = canonicalSkDate(term);
+    const date = canonical ?? term;
+    const key = normalizeDateKey(date) || date;
+    const row = stray.get(key) ?? { date, list: [] };
+    row.list.push(reg);
+    stray.set(key, row);
   }
 
   return [
@@ -250,12 +199,6 @@ export function groupRegistrationsByTerm<T extends { quizDate?: string }>(
       title: `${formatEventDateLabel(event.date)} · ${quizTypeOrDefault(event.quizType)}`,
       registrations: nearest,
     },
-    ...extras.map((quiz) => ({
-      key: quiz.id,
-      date: quiz.date,
-      title: `${formatEventDateLabel(quiz.date)} · ${quiz.quizType}`,
-      registrations: byExtra.get(quiz.id) ?? [],
-    })),
     ...Array.from(stray.entries()).map(([key, row]) => ({
       key,
       date: row.date,
@@ -272,36 +215,30 @@ export type RegistrationTermChoice = {
   label: string;
 };
 
-/** Termíny zoradené od najbližšieho dátumu. */
+/** One active registration term per venue. */
 export function registrationTermChoices(
   event: Pick<QuizEvent, "date" | "quizType" | "futureQuizzes">
 ): RegistrationTermChoice[] {
-  const choices: RegistrationTermChoice[] = [
+  return [
     {
       value: "",
       date: event.date,
       label: `${formatEventDateLabel(event.date)} · ${quizTypeOrDefault(event.quizType)}`,
     },
-    ...normalizeFutureQuizzes(event.futureQuizzes).map((quiz) => ({
-      value: quiz.date,
-      date: quiz.date,
-      label: `${formatEventDateLabel(quiz.date)} · ${quiz.quizType}`,
-    })),
   ];
-  return choices.sort(
-    (a, b) => (calendarDay(a.date) ?? Number.POSITIVE_INFINITY) - (calendarDay(b.date) ?? Number.POSITIVE_INFINITY)
-  );
 }
 
-/** Ostatné termíny, do ktorých sa dá tím presunúť. */
+/**
+ * Move target for leftover (stranded) registrations from retired special terms:
+ * only the active venue term.
+ */
 export function registrationMoveTargets(
   event: Pick<QuizEvent, "date" | "quizType" | "futureQuizzes">,
   currentDate: string
 ): RegistrationTermChoice[] {
   const current = currentDate.trim() || event.date;
-  return registrationTermChoices(event).filter(
-    (choice) => !futureQuizMatchesDate({ id: "", date: choice.date }, current)
-  );
+  if (futureQuizMatchesDate({ id: "", date: current }, event.date)) return [];
+  return registrationTermChoices(event);
 }
 
 /** Prázdny výber = najbližší kvíz. Inak len skupina s týmto dátumom. */

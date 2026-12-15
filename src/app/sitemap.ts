@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { isLeagueVisible, isQuizVisible } from "@/lib/data";
-import { visiblePublicNights } from "@/lib/future-quizzes";
 import { normalizeDateKey } from "@/lib/quiz-result-key";
 import { eventPath, getEventRegionSlug, getRegionsWithVisibleEvents } from "@/lib/regions";
 import { SITE_URL } from "@/lib/site-url";
@@ -46,15 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.8,
     };
-    const terms = visiblePublicNights(event)
-      .filter((night) => night.extraId)
-      .map((night) => ({
-        url: `${SITE_URL}${eventPath(event)}?termin=${encodeURIComponent(night.date)}`,
-        lastModified: now,
-        changeFrequency: "weekly" as const,
-        priority: 0.75,
-      }));
-    return [base, ...terms];
+    return [base];
   });
 
   const leaguePages: MetadataRoute.Sitemap = events.filter(isLeagueVisible).flatMap((event) => {

@@ -30,9 +30,7 @@ export default async function Home() {
       "@type": "ListItem",
       position: index + 1,
       name: `${card.quizType} · ${card.venue}, ${card.city}`,
-      url: absoluteUrl(
-        card.termQuery ? `${eventPath(card)}?termin=${encodeURIComponent(card.termQuery)}` : eventPath(card)
-      ),
+      url: absoluteUrl(eventPath(card)),
     })),
   };
 

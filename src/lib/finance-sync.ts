@@ -5,7 +5,7 @@ import {
   type QuizEvent,
 } from "@/lib/data";
 import { isExternalEvent } from "@/lib/event-normalize";
-import { groupRegistrationsByTerm, normalizeFutureQuizzes } from "@/lib/future-quizzes";
+import { groupRegistrationsByTerm } from "@/lib/future-quizzes";
 import {
   mergeRegistrationsWithPayBookings,
   type AdminRegistrationView,
@@ -232,12 +232,11 @@ export function buildFinanceExpectedIncomes(input: {
     const entryFee = roundEur(Number(event.entryFee));
     const eventRegs = regsBySlug.get(event.slug) ?? [];
     const groups = groupRegistrationsByTerm(eventRegs, event);
-    const extrasById = new Map(
-      normalizeFutureQuizzes(event.futureQuizzes).map((quiz) => [quiz.id, quiz])
-    );
 
     for (const group of groups) {
       if (group.registrations.length === 0) continue;
+      // Finance sync only for the active venue term — leftover stranded dates stay out.
+      if (group.key !== "nearest") continue;
       const expectedDate = skDateToIso(group.date);
       if (!expectedDate || expectedDate < todayIso) continue;
 
@@ -248,9 +247,8 @@ export function buildFinanceExpectedIncomes(input: {
       const estimatedAmount = estimatedEntryRevenue(entryFee, playersCount);
       if (estimatedAmount <= 0) continue;
 
-      const extra = group.key !== "nearest" ? extrasById.get(group.key) : undefined;
-      const time = (extra?.time || event.time || "19:00").trim();
-      const quizType = quizTypeOrDefault(extra ? extra.quizType : event.quizType);
+      const time = (event.time || "19:00").trim();
+      const quizType = quizTypeOrDefault(event.quizType);
       const paidSeats = group.registrations.reduce((sum, reg) => sum + (reg.paidSeats ?? 0), 0);
       const pendingSeats = group.registrations.reduce(
         (sum, reg) => sum + (reg.pendingSeats ?? 0),

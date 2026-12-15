@@ -25,8 +25,16 @@ export type QuizEvent = {
   quizType?: string;
   /** true = ďalší bežný termín o týždeň. Inak každý druhý týždeň. */
   weeklyQuiz?: boolean;
-  /** Ďalšie termíny v tom istom podniku. Nemení sa nimi dátum najbližšieho kvízu. */
+  /**
+   * @deprecated Retired — special/next quiz terms are no longer published.
+   * Cleared by migrate-retire-future-quizzes; kept optional for one-time migration only.
+   */
   futureQuizzes?: FutureQuiz[];
+  /**
+   * Private admin-only note for the venue (e.g. “filmový kvíz 15.1”).
+   * Never shown on the public site and never creates a registrable term.
+   */
+  adminNote?: string;
   /** Tematický kvíz má nad bežnými pravidlami vlastné špeciálne pravidlá. */
   thematic?: boolean;
   specialRules?: StoredQuizRule[];

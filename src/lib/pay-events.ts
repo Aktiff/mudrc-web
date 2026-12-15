@@ -7,7 +7,7 @@ import {
   parseSkEventDateTime,
 } from "@/lib/data";
 import { isExternalEvent } from "@/lib/event-normalize";
-import { findFutureQuiz, futureQuizMatchesDate, publicQuizCards } from "@/lib/future-quizzes";
+import { futureQuizMatchesDate, publicQuizCards } from "@/lib/future-quizzes";
 import { getEventRegionSlug } from "@/lib/regions";
 import { readEvents } from "@/lib/storage";
 import {
@@ -243,20 +243,12 @@ export async function resolvePayQuiz(
   if (!event || !isQuizVisible(event) || isExternalEvent(event)) return null;
 
   const term = quizDate?.trim() || "";
-  const future = term ? findFutureQuiz(event, term) : null;
-  const isNearest = !term || futureQuizMatchesDate({ id: "", date: event.date }, term);
+  const isActiveTerm = !term || futureQuizMatchesDate({ id: "", date: event.date }, term);
+  if (!isActiveTerm) return null;
 
-  let date = event.date;
-  let time = event.time;
-  let registrationOpen = isRegistrationOpen(event);
-
-  if (future) {
-    date = future.date;
-    time = future.time || event.time;
-    registrationOpen = future.registrationOpen !== false;
-  } else if (!isNearest) {
-    return null;
-  }
+  const date = event.date;
+  const time = event.time;
+  const registrationOpen = isRegistrationOpen(event);
 
   const option = attachPricing({
     listingKey: `${event.slug}:${date}`,

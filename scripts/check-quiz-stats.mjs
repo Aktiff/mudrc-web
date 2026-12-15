@@ -24,7 +24,7 @@ const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
   venue: "Lili Cafe",
   city: "Oslany",
   address: "Namestie 1",
-  date: "04.12.2026",
+  date: "19.12.2026",
   time: "19:00",
   entryFee: 4,
   maxPlayers: 8,
@@ -54,7 +54,6 @@ const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
         playerCount: 8,
       },
     ],
-    futureQuizzes: [{ id: "2026-12-04", date: "04.12.2026", time: "19:00", quizType: "Všeobecný kvíz" }],
   });
   const regs = [
     {
@@ -69,7 +68,7 @@ const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
       venue: "Lili Cafe",
       teamName: "Upcoming",
       players: "4",
-      quizDate: "04.12.2026",
+      quizDate: "19.12.2026",
     },
   ];
   const totals = eventHeadcountTotals(event, regs);
@@ -152,7 +151,7 @@ const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
 // 5. Venue cards: next-quiz estimate uses only nearest upcoming registrations (not pastResults).
 {
   const event = baseEvent({
-    date: "04.12.2026",
+    date: "19.12.2026",
     pastResults: [
       {
         id: "2026-11-20",
@@ -180,7 +179,7 @@ const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
       venue: "Lili Cafe",
       teamName: "UpcomingA",
       players: "4",
-      quizDate: "04.12.2026",
+      quizDate: "19.12.2026",
     },
     {
       eventSlug: "lili-cafe",
@@ -193,8 +192,8 @@ const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
   assert.equal(next.teams, 2);
   assert.equal(next.players, 7);
   assert.equal(next.earned, 28); // 7*4
-  assert.equal(next.date, "04.12.2026");
-  assert.ok(next.title && next.title.includes("04.12.2026"));
+  assert.equal(next.date, "19.12.2026");
+  assert.ok(next.title && next.title.includes("19.12.2026"));
 }
 
 console.log("All quiz-stats checks passed.");

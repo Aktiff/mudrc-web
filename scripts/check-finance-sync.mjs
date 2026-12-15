@@ -80,10 +80,6 @@ const events: QuizEvent[] = [
     date: "27.11.2026",
     time: "19:00",
     entryFee: 4,
-    futureQuizzes: [
-      { id: "2026-12-04", date: "04.12.2026", time: "20:00", quizType: "Hudobný kvíz" },
-      { id: "2026-12-11", date: "11.12.2026", time: "19:00", quizType: "Všeobecný kvíz" },
-    ],
     pastResults: [
       {
         id: "2026-11-20",
@@ -182,17 +178,6 @@ const registrations: Registration[] = [
     players: "4 hráči",
     phone: "+421900333444",
     createdAt: "26. 11. 2026, 11:00:00",
-  },
-  // Team on futureQuiz 04.12.2026
-  {
-    id: "r3",
-    eventSlug: "lili-cafe",
-    venue: "Lili Cafe",
-    teamName: "Hudobnici",
-    players: "5",
-    phone: "+421900555666",
-    createdAt: "26. 11. 2026, 12:00:00",
-    quizDate: "04.12.2026",
   },
   // Past term registration -> skipped
   {
@@ -316,7 +301,7 @@ const result = buildFinanceExpectedIncomes({
 
 assert.equal(result.currency, "EUR");
 assert.equal(result.generated_at, "2026-11-26T19:00:00+01:00");
-assert.equal(result.upcoming.length, 3);
+assert.equal(result.upcoming.length, 2);
 
 // Term 1: alipub today (4 players * 4.5 = 18)
 assert.deepEqual(result.upcoming[0], {
@@ -352,29 +337,12 @@ assert.deepEqual(result.upcoming[1], {
   pending_seats: 1,
 });
 
-// Term 3: lili-cafe futureQuiz 04.12.2026 (5 players * 4 = 20; 11.12.2026 had 0 teams so skipped)
-assert.deepEqual(result.upcoming[2], {
-  external_key: "mudrc:lili-cafe:2026-12-04",
-  event_slug: "lili-cafe",
-  venue: "Lili Cafe",
-  city: "Oslany",
-  quiz_type: "Hudobný kvíz",
-  expected_date: "2026-12-04",
-  time: "20:00",
-  entry_fee: 4,
-  teams_count: 1,
-  players_count: 5,
-  estimated_amount: 20,
-  paid_seats: 0,
-  pending_seats: 0,
-});
-
-// Totals match sum of upcoming
+// Totals match sum of upcoming (one active term per venue — no special/next-quiz extras)
 assert.deepEqual(result.totals, {
-  upcoming_terms: 3,
-  teams_count: 5,
-  players_count: 22,
-  estimated_amount: 90,
+  upcoming_terms: 2,
+  teams_count: 4,
+  players_count: 17,
+  estimated_amount: 70,
 });
 
 // recent_played: only 20.11.2026 (10 players * 4 = 40)

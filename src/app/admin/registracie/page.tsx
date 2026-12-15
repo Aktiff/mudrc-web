@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Calendar, ChevronRight, MapPin, Trash2 } from "lucide-react";
 import type { QuizEvent } from "@/lib/data";
 import { formatEventDateLabel, parseSkEventDateTime, sortEventsForAdminOverview } from "@/lib/data";
-import { futureQuizMatchesDate, groupRegistrationsByTerm, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets, registrationTermChoices } from "@/lib/future-quizzes";
+import { futureQuizMatchesDate, groupRegistrationsByTerm, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets } from "@/lib/future-quizzes";
 import {
   estimatedEntryRevenue,
   formatEuroAmount,
@@ -280,14 +280,10 @@ export default function RegistraciaPage() {
     const event = selectedEvent;
     const list = selectedList;
     const groups = groupRegistrationsByTerm(list, event);
-    const visibleGroups = registrationGroupsForTerm(groups, selectedTerm);
-    const termChoices = registrationTermChoices(event);
+    const visibleGroups = registrationGroupsForTerm(groups, "");
     const shownKeys = new Set(visibleGroups.map((group) => group.key));
     const strandedGroups = groups.filter(
-      (group) =>
-        group.registrations.length > 0 &&
-        !shownKeys.has(group.key) &&
-        !termChoices.some((choice) => futureQuizMatchesDate({ id: "", date: choice.date }, group.date))
+      (group) => group.registrations.length > 0 && !shownKeys.has(group.key)
     );
     const displayedGroups = [...visibleGroups, ...strandedGroups];
     const shareGroups = registrationGroupsWithTeams(groups);
@@ -315,17 +311,10 @@ export default function RegistraciaPage() {
             {formatEventDateLabel(event.date)} o {event.time}
           </span>
         </p>
-        {termChoices.length > 1 && (
-          <div className="max-w-md mb-6">
-            <label className="label">Termín</label>
-            <select className="input" value={selectedTerm} onChange={(e) => setSelectedTerm(e.target.value)}>
-              {termChoices.map((choice) => (
-                <option key={choice.date || "main"} value={choice.value}>
-                  {choice.label}
-                </option>
-              ))}
-            </select>
-          </div>
+        {strandedGroups.length > 0 && (
+          <p className="text-sm text-brand-muted mb-4">
+            Nižšie sú staršie prihlášky na iný dátum. Presuň ich na aktuálny termín alebo ich vymaž.
+          </p>
         )}
         <p className="text-brand-text text-sm font-semibold mb-6 space-y-1">
           {displayedGroups.map((group) => {
@@ -388,7 +377,7 @@ export default function RegistraciaPage() {
                           moving={movingId === r.id}
                           moves={targets.map((target) => ({
                             key: target.date,
-                            label: targets.length === 1 ? "Presunúť do druhej registrácie" : `Presunúť na ${target.label}`,
+                            label: "Presunúť na aktuálny termín",
                             onMove: () => moveTeam(r, target.date, target.label, event.date),
                           }))}
                           onAdjust={(delta) => adjustPlayers(r, delta)}
@@ -456,7 +445,7 @@ export default function RegistraciaPage() {
               type="button"
               onClick={() => {
                 setFilter("");
-                setSelectedTerm(registrationTermChoices(event)[0]?.value ?? "");
+                setSelectedTerm("");
                 setSelectedSlug(event.slug);
               }}
               className="w-full text-left bg-brand-card rounded-2xl border border-brand-border px-6 sm:px-8 py-5 hover:border-brand-orange hover:bg-brand-warm transition-colors group"

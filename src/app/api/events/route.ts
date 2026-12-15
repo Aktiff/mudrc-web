@@ -3,6 +3,7 @@ import { readEvents, getEventsStorageMeta } from "@/lib/storage";
 import { getVisibleLeagues, isQuizVisible, sortEventsByDate, type QuizEvent } from "@/lib/data";
 import { ensureExternalSilvesterEvent } from "@/lib/external-event";
 import { ensurePayTestEvent } from "@/lib/pay-test-event";
+import { toPublicEvent } from "@/lib/public-events";
 import { collapseLeagueTable, leagueMergeGroups } from "@/lib/team-links";
 import { readTeamLinkRecords } from "@/lib/venue-teams";
 
@@ -17,8 +18,8 @@ export async function GET(req: Request) {
 
   const filtered =
     view === "liga"
-      ? await withMergedLeagueTables(getVisibleLeagues(events))
-      : sortEventsByDate(events.filter(isQuizVisible));
+      ? await withMergedLeagueTables(getVisibleLeagues(events).map(toPublicEvent))
+      : sortEventsByDate(events.filter(isQuizVisible).map(toPublicEvent));
 
   return NextResponse.json(
     { events: filtered, _storage: storage },

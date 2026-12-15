@@ -103,7 +103,7 @@ export type Registration = {
   players: string;
   phone: string;
   createdAt: string;
-  /** Vyplnené len pri registrácii na ďalší termín, nie na najbližší kvíz. */
+  /** SK dátum aktívneho termínu podniku (event.date). Prázdne = aktívny termín. */
   quizDate?: string;
 };
 
