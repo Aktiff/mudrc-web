@@ -38,9 +38,9 @@ import {
 } from "@/lib/quiz-result-library";
 import { useAdminSession } from "@/hooks/useAdminSession";
 
-type Tab = "info" | "liga" | "vysledky" | "pravidla" | "pridat" | "registracie" | "anketa";
+type Tab = "info" | "liga" | "vysledky" | "pravidla" | "pridat" | "registracie" | "anketa" | "moderatori";
 
-const VALID_TABS: Tab[] = ["info", "liga", "vysledky", "pravidla", "pridat", "registracie", "anketa"];
+const VALID_TABS: Tab[] = ["info", "liga", "vysledky", "pravidla", "pridat", "registracie", "anketa", "moderatori"];
 const MODERATOR_TABS: Tab[] = ["pridat", "vysledky"];
 
 function parseTab(value: string | null, moderator = false): Tab {
@@ -1439,9 +1439,8 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       </div>
 
       {!isNew && isOwner && (
-        <div className="mb-6 space-y-4">
+        <div className="mb-6">
           <FacebookEventPostButton slug={params.slug} />
-          <ModeratorGrantsPanel eventSlug={params.slug} />
         </div>
       )}
 
@@ -1475,6 +1474,11 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         {!isModerator && (
           <button className={tabClass("pravidla")} onClick={() => setTab("pravidla")}>
             Pravidlá ({(form.rules ?? []).length + (form.thematic ? (form.specialRules ?? []).length : 0)})
+          </button>
+        )}
+        {isOwner && (
+          <button className={tabClass("moderatori")} onClick={() => setTab("moderatori")}>
+            Moderátori
           </button>
         )}
       </div>
@@ -2357,6 +2361,10 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         </div>
       )}
 
+      {tab === "moderatori" && !isNew && isOwner && (
+        <ModeratorGrantsPanel eventSlug={params.slug} />
+      )}
+
       {tab === "vysledky" && (
         <div className="bg-brand-card rounded-2xl border border-brand-border p-6">
           <div className="space-y-2 mb-4">
@@ -2462,7 +2470,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               <Save className="w-4 h-4" />
               {quizSubmitting ? "Ukladám..." : "Uložiť kvíz"}
             </button>
-          ) : !isModerator ? (
+          ) : tab !== "moderatori" && !isModerator ? (
             <button onClick={save} disabled={saving} className="btn-primary text-sm py-2.5 px-6">
               <Save className="w-4 h-4" />
               {saving ? "Ukladám..." : "Uložiť zmeny"}
