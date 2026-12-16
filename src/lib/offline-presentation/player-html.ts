@@ -1,9 +1,17 @@
 /** Self-contained offline presentation player (index.html). */
+function embedStyle(css: string): string {
+  const safe = css.replace(/<\/style/gi, "<\\/style");
+  return `\n<style id="katex-css">\n${safe}\n</style>`;
+}
+
+function embedScript(js: string): string {
+  const safe = js.replace(/<\/script/gi, "<\\/script");
+  return `\n<script id="katex-js">\n${safe}\n</script>`;
+}
+
 export function buildOfflinePlayerHtml(opts?: { katexCss?: string; katexJs?: string }): string {
-  const katexCss = opts?.katexCss?.trim() ? `\n<style id="katex-css">\n${opts.katexCss}\n</style>` : "";
-  const katexJs = opts?.katexJs?.trim()
-    ? `\n<script id="katex-js">\n${opts.katexJs}\n</script>`
-    : "";
+  const katexCss = opts?.katexCss?.trim() ? embedStyle(opts.katexCss) : "";
+  const katexJs = opts?.katexJs?.trim() ? embedScript(opts.katexJs) : "";
   return `<!DOCTYPE html>
 <html lang="sk">
 <head>
@@ -108,7 +116,8 @@ button,select{font:inherit}
 #stage.grabbing,#slideLayer.zoomed{cursor:grab}
 #stage.grabbing:active,#slideLayer.zoomed:active{cursor:grabbing}
 #volHint{display:none;position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);z-index:10000;pointer-events:none;border-radius:999px;background:rgba(0,0,0,.8);padding:.5rem 1rem;font-size:.875rem;font-weight:600;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-.katex{font-size:1em}
+.katex{font-size:1em;color:inherit}
+.answer .katex{color:#000}
 .katex-display{margin:.35em 0;overflow-x:auto;overflow-y:hidden}
 </style>
 </head>
@@ -440,12 +449,14 @@ button,select{font:inherit}
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  var MAX_MATH_SPAN = 400;
   function renderTex(tex, displayMode) {
-    if (typeof katex === "undefined" || !katex.renderToString) return esc(displayMode ? "$$"+tex+"$$" : "$"+tex+"$");
+    var raw = displayMode ? "$$"+tex+"$$" : "$"+tex+"$";
+    if (typeof katex === "undefined" || !katex.renderToString || tex.length > MAX_MATH_SPAN) return esc(raw);
     try {
       return katex.renderToString(tex, { throwOnError: false, trust: false, strict: "ignore", output: "html", displayMode: !!displayMode });
     } catch (e) {
-      return esc(displayMode ? "$$"+tex+"$$" : "$"+tex+"$");
+      return esc(raw);
     }
   }
 

@@ -1,5 +1,8 @@
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
+
+const configDir = path.dirname(fileURLToPath(import.meta.url));
 
 function fixUtf16File(filePath) {
   const buf = fs.readFileSync(filePath);
@@ -34,6 +37,30 @@ walkAndFix(path.join(process.cwd(), "src"));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  webpack: (config) => {
+    // Inline KaTeX's browser build into the offline-package server route.
+    // A runtime read of node_modules/katex is omitted from that route's file
+    // trace, so production ZIPs used to ship without KaTeX.
+    const oneOfRule = config.module.rules.find((rule) => Array.isArray(rule.oneOf));
+    if (!oneOfRule) {
+      throw new Error("Next webpack config has no oneOf rule; cannot inline KaTeX for offline packs.");
+    }
+    oneOfRule.oneOf.unshift(
+      {
+        test: /\.woff2$/,
+        resourceQuery: /offline-font/,
+        type: "javascript/auto",
+        use: [{ loader: path.join(configDir, "scripts/offline-font-loader.cjs") }],
+      },
+      {
+        test: /\.(js|css)$/,
+        resourceQuery: /offline-raw/,
+        type: "javascript/auto",
+        use: [{ loader: path.join(configDir, "scripts/offline-raw-loader.cjs") }],
+      }
+    );
+    return config;
+  },
   async headers() {
     return [
       {
