@@ -6,6 +6,7 @@ import {
   safeMediaFileName,
 } from "@/lib/offline-presentation/collect-media";
 import { loadKatexOfflineAssets } from "@/lib/offline-presentation/katex-offline-assets";
+import { renderMathToHtml } from "@/lib/math-text";
 import { resolveMediaBytes } from "@/lib/offline-presentation/resolve-media-bytes";
 import { buildOfflinePlayerHtml } from "@/lib/offline-presentation/player-html";
 import { bestPresentationImageUrl } from "@/lib/quiz-presentation";
@@ -70,6 +71,19 @@ function rewritePromo(promo: QuizPromoSlide, map: Map<string, string>): QuizProm
     ...promo,
     imageUrl: rewriteUrl(promo.imageUrl, map),
   };
+}
+
+/** Display HTML for the offline player. Stored answers stay plain text for grading logic. */
+function attachRenderedMath(question: QuizQuestionItem): QuizQuestionItem {
+  const body = typeof question.body === "string" ? question.body : "";
+  const answer = typeof question.answer === "string" ? question.answer : "";
+  return {
+    ...question,
+    bodyHtml: renderMathToHtml(body),
+    answerHtml: renderMathToHtml(answer),
+    optionsHtml: question.options?.map((option) => renderMathToHtml(option)),
+    matchRightHtml: question.matchRight?.map((item) => renderMathToHtml(item)),
+  } as QuizQuestionItem;
 }
 
 function rewriteQuiz(quiz: QuizLibraryItem, map: Map<string, string>): QuizLibraryItem {
@@ -185,7 +199,10 @@ export async function buildOfflinePresentationPackage(input: {
   const payload = {
     version: 1,
     generatedAt: new Date().toISOString(),
-    quiz: offlineQuiz,
+    quiz: {
+      ...offlineQuiz,
+      questions: offlineQuiz.questions.map(attachRenderedMath),
+    },
     events: offlineEvents,
   };
 
