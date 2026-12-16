@@ -1,9 +1,17 @@
 /** Self-contained offline presentation player (index.html). */
+function embedStyle(css: string): string {
+  const safe = css.replace(/<\/style/gi, "<\\/style");
+  return `\n<style id="katex-css">\n${safe}\n</style>`;
+}
+
+function embedScript(js: string): string {
+  const safe = js.replace(/<\/script/gi, "<\\/script");
+  return `\n<script id="katex-js">\n${safe}\n</script>`;
+}
+
 export function buildOfflinePlayerHtml(opts?: { katexCss?: string; katexJs?: string }): string {
-  const katexCss = opts?.katexCss?.trim() ? `\n<style id="katex-css">\n${opts.katexCss}\n</style>` : "";
-  const katexJs = opts?.katexJs?.trim()
-    ? `\n<script id="katex-js">\n${opts.katexJs}\n</script>`
-    : "";
+  const katexCss = opts?.katexCss?.trim() ? embedStyle(opts.katexCss) : "";
+  const katexJs = opts?.katexJs?.trim() ? embedScript(opts.katexJs) : "";
   return `<!DOCTYPE html>
 <html lang="sk">
 <head>
@@ -65,7 +73,7 @@ button,select{font:inherit}
 .opt .ltr{font-family:BebasNeue,Impact,sans-serif;font-size:clamp(2.5rem,6vmin,5.5rem);color:#f0c800;width:4.5rem;flex-shrink:0}
 .opt.ok .ltr{color:rgba(0,0,0,.7)}
 .opt .txt{flex:1;min-width:0;font-weight:600;font-size:clamp(1.6rem,4.5vmin,4rem);line-height:1.45;text-align:left}
-.answer{position:relative;z-index:1;isolation:isolate;width:100%;border-radius:1rem;padding:1.5rem 1.8rem;background-color:#f0c800;background-image:linear-gradient(135deg,#f0c800,#e6b800);color:#000;text-align:center;font-weight:700;font-size:clamp(1.8rem,5vmin,4.5rem);line-height:1.45;box-shadow:0 20px 60px rgba(240,200,0,.25);white-space:pre-line;overflow:visible}
+.answer{position:relative;z-index:1;isolation:isolate;width:100%;border-radius:1rem;padding:1.5rem 1.8rem;background-color:#f0c800;background-image:linear-gradient(135deg,#f0c800,#e6b800);color:#000;text-align:center;font-weight:700;font-size:clamp(3.25rem,7vmin,8.5rem);line-height:1.45;box-shadow:0 20px 60px rgba(240,200,0,.25);white-space:normal;overflow:visible}
 .match{display:grid;grid-template-columns:1fr 1fr;gap:1rem;width:100%}
 .match .col{display:flex;flex-direction:column;gap:.75rem;min-width:0}
 .match .card{display:flex;align-items:center;gap:.75rem;border-radius:1rem;border:3px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);padding:.85rem 1.1rem}
@@ -108,7 +116,8 @@ button,select{font:inherit}
 #stage.grabbing,#slideLayer.zoomed{cursor:grab}
 #stage.grabbing:active,#slideLayer.zoomed:active{cursor:grabbing}
 #volHint{display:none;position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);z-index:10000;pointer-events:none;border-radius:999px;background:rgba(0,0,0,.8);padding:.5rem 1rem;font-size:.875rem;font-weight:600;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-.katex{font-size:1em}
+.katex{color:inherit}
+.answer .katex,.answer .katex-html{color:#000;white-space:nowrap}
 .katex-display{margin:.35em 0;overflow-x:auto;overflow-y:hidden}
 </style>
 </head>
@@ -440,12 +449,14 @@ button,select{font:inherit}
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  var MAX_MATH_SPAN = 400;
   function renderTex(tex, displayMode) {
-    if (typeof katex === "undefined" || !katex.renderToString) return esc(displayMode ? "$$"+tex+"$$" : "$"+tex+"$");
+    var raw = displayMode ? "$$"+tex+"$$" : "$"+tex+"$";
+    if (typeof katex === "undefined" || !katex.renderToString || tex.length > MAX_MATH_SPAN) return esc(raw);
     try {
       return katex.renderToString(tex, { throwOnError: false, trust: false, strict: "ignore", output: "html", displayMode: !!displayMode });
     } catch (e) {
-      return esc(displayMode ? "$$"+tex+"$$" : "$"+tex+"$");
+      return esc(raw);
     }
   }
 
@@ -866,23 +877,30 @@ button,select{font:inherit}
     return { eventRules: eventRules, specialRules: specialRules, venueName: venueName };
   }
 
-  function renderOptions(options, highlight) {
+  /** Prefer server-rendered KaTeX HTML (same renderer as the live show). */
+  function showMath(raw, pre) {
+    if (typeof pre === "string" && pre.indexOf("<") !== -1) return pre;
+    return mathHtml(raw);
+  }
+
+  function renderOptions(options, highlight, optionsHtml) {
     if (!options.length) return "";
     var set = {};
     (highlight || []).forEach(function (i) { set[i] = true; });
     return '<div class="options">' + options.map(function (option, index) {
-      return '<div class="opt'+(set[index]?" ok":"")+'"><span class="ltr">'+OPTION_LETTERS[index]+')</span><p class="txt">'+mathHtml(option)+'</p></div>';
+      var pre = optionsHtml && optionsHtml[index];
+      return '<div class="opt'+(set[index]?" ok":"")+'"><span class="ltr">'+OPTION_LETTERS[index]+')</span><p class="txt">'+showMath(option, pre)+'</p></div>';
     }).join("") + "</div>";
   }
 
-  function renderMatch(left, right) {
+  function renderMatch(left, right, leftHtml, rightHtml) {
     return '<div class="match"><div class="col">' +
       left.map(function (item, i) {
-        return '<div class="card"><span class="mark">'+(i+1)+'</span><p class="body">'+mathHtml(item)+'</p></div>';
+        return '<div class="card"><span class="mark">'+(i+1)+'</span><p class="body">'+showMath(item, leftHtml && leftHtml[i])+'</p></div>';
       }).join("") +
       '</div><div class="col">' +
       right.map(function (item, i) {
-        return '<div class="card"><span class="mark">'+matchLetter(i)+'</span><p class="body">'+mathHtml(item)+'</p></div>';
+        return '<div class="card"><span class="mark">'+matchLetter(i)+'</span><p class="body">'+showMath(item, rightHtml && rightHtml[i])+'</p></div>';
       }).join("") +
       "</div></div>";
   }
@@ -916,19 +934,27 @@ button,select{font:inherit}
         video = mediaHtml("video", question.videoUrl, "", 'data-stop="1" data-role="presentation-audio"'+(until ? ' data-until="'+until+'"' : ""));
       }
     }
-    var qBlock = '<p class="qtext" style="'+questionTextStyle(qtext, imageFocused, imageWithOptions, question.isMatchQuestion === true)+'">'+mathHtml(qtext)+"</p>";
+    var qPre = String(question.body || "").trim() === String(qtext || "").trim() ? question.bodyHtml : "";
+    var qBlock = '<p class="qtext" style="'+questionTextStyle(qtext, imageFocused, imageWithOptions, question.isMatchQuestion === true)+'">'+showMath(qtext, qPre)+"</p>";
     var img = showImage && question.imageUrl
       ? '<div class="imgwrap"><img src="'+esc(question.imageUrl)+'" alt="" draggable="false" /></div>'
       : "";
     var footer = '<div style="width:100%;display:flex;flex-direction:column;gap:1rem">';
-    if (question.isMatchQuestion) footer += renderMatch(options, question.matchRight || []);
-    else if (options.length) footer += renderOptions(options, correct);
+    if (question.isMatchQuestion) footer += renderMatch(options, question.matchRight || [], question.optionsHtml, question.matchRightHtml);
+    else if (options.length) footer += renderOptions(options, correct, question.optionsHtml);
     if (phase === "answer") {
       var ans = (question.answer || "").trim();
-      if (!ans && question.musicArtist && question.musicTitle) ans = question.musicArtist + " — " + question.musicTitle;
-      if (question.isOrderQuestion && ans) ans = formatOrderAnswerKey(options, ans).text;
-      if (options.length && !correct.length && ans) footer += '<div class="answer">'+mathHtml(ans)+"</div>";
-      if (!options.length) footer += '<div class="answer">'+mathHtml(ans || "—")+"</div>";
+      var ansPre = question.answerHtml;
+      if (!ans && question.musicArtist && question.musicTitle) {
+        ans = question.musicArtist + " — " + question.musicTitle;
+        ansPre = "";
+      }
+      if (question.isOrderQuestion && ans) {
+        ans = formatOrderAnswerKey(options, ans).text;
+        ansPre = "";
+      }
+      if (options.length && !correct.length && ans) footer += '<div class="answer">'+showMath(ans, ansPre)+"</div>";
+      if (!options.length) footer += '<div class="answer">'+showMath(ans || "—", ans ? ansPre : "")+"</div>";
     }
     footer += "</div>";
     if (imageFocused) {
