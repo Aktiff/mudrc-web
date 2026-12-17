@@ -4,9 +4,9 @@ import {
   findCorrectOptionIndexes,
   formatOrderAnswerKey,
   getQuestionBodyText,
+  getQuestionOptions,
   matchPairsFromQuiz,
   optionLetter,
-  parseEmbeddedOptions,
 } from "@/lib/quiz-question-options";
 import { displayQuestionNumber, sortQuizQuestions } from "@/lib/quiz-template";
 import { buildImagePdf } from "@/lib/pdf-images";
@@ -115,8 +115,7 @@ function questionBody(question: QuizQuestionItem): string {
 }
 
 function choiceLines(question: QuizQuestionItem): string[] {
-  const stored = (question.options ?? []).map((option) => option.trim()).filter(Boolean);
-  const choices = stored.length ? stored : parseEmbeddedOptions(question.body).options;
+  const choices = getQuestionOptions(question);
   if (!choices.length || question.isMatchQuestion) return [];
   if (question.isOrderQuestion) {
     return choices.map((choice, index) => `${optionLetter(index)}) ${choice}`);

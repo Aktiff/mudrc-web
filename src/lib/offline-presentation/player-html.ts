@@ -235,13 +235,14 @@ button,select{font:inherit}
   }
 
   function getQuestionOptions(q) {
+    if (q.isOpenQuestion && !q.isOrderQuestion && !q.isMatchQuestion) return [];
     if (q.options && q.options.length) return q.options.filter(function (o) { return typeof o === "string" && o.trim(); });
     return parseEmbeddedOptions(q.body).options;
   }
 
   function getQuestionBodyText(q) {
     var body = typeof q.body === "string" ? q.body : "";
-    if (q.options && q.options.length) return body.trim();
+    if ((q.isOpenQuestion && !q.isOrderQuestion && !q.isMatchQuestion) || (q.options && q.options.length)) return body.trim();
     var parsed = parseEmbeddedOptions(body);
     return parsed.options.length ? parsed.questionText : body.trim();
   }

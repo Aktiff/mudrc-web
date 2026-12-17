@@ -653,6 +653,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
     let optionsShuffledFromBank = false;
     let isOrderQuestion = false;
     let isMatchQuestion = false;
+    let isOpenQuestion = false;
     let finalRight: string[] | undefined;
 
     const rawBank = findRawBankQuestionById(bankId, customBankQuestions);
@@ -673,6 +674,11 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
       finalOptions = shuffleOrderItems(ordered);
       optionsShuffledFromBank = finalOptions.length >= 2;
       isOrderQuestion = true;
+    } else if (rawBank?.isOpenQuestion || (!rawBank && !hasChoices)) {
+      finalBody = rawBank?.body ?? body;
+      finalAnswer = (rawBank?.answer ?? answer).trim();
+      finalOptions = [];
+      isOpenQuestion = true;
     } else if (rawBank && hasChoices && !rawBank.isOpenQuestion) {
       const shuffled = shuffleQuestionOptionsForBankInsert({
         options: sourceOptions,
@@ -709,6 +715,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                 options: finalOptions.length ? finalOptions : undefined,
                 optionsShuffledFromBank: optionsShuffledFromBank || undefined,
                 isOrderQuestion: isOrderQuestion || undefined,
+                isOpenQuestion: isOpenQuestion || undefined,
                 isMatchQuestion: isMatchQuestion || undefined,
                 matchRight: finalRight,
                 bankQuestionId: bankId,
@@ -834,6 +841,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                 bankQuestionId: bankId,
                 hostNote: hostNote?.trim() || undefined,
                 options: undefined,
+                isOpenQuestion: undefined,
                 imageUrl: undefined,
                 imageDuringQuestion: false,
                 imageBeforeQuestion: undefined,
@@ -925,6 +933,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                 bankQuestionId: bankId,
                 hostNote: hostNote?.trim() || undefined,
                 options: undefined,
+                isOpenQuestion: undefined,
                 imageUrl: undefined,
                 imageDuringQuestion: false,
                 imageBeforeQuestion: undefined,
@@ -979,6 +988,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                     options: undefined,
                     optionsShuffledFromBank: undefined,
                     isOrderQuestion: undefined,
+                    isOpenQuestion: undefined,
                     isMatchQuestion: undefined,
                     matchRight: undefined,
                     bankQuestionId: undefined,
@@ -1074,22 +1084,27 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
               };
             }
             const ordered = question.isOrderQuestion ? orderItemsFromAnswer(question.answer) : [];
-            const options = ordered.length >= 2 ? ordered : [...(question.options ?? [])];
-            while (!question.isOrderQuestion && options.length < 6) options.push("");
+            const openQuestion = question.isOpenQuestion === true && !question.isOrderQuestion;
+            const options = openQuestion ? [] : ordered.length >= 2 ? ordered : [...(question.options ?? [])];
+            while (!question.isOrderQuestion && !openQuestion && options.length < 6) options.push("");
             const hasChoices = options.some((o) => o.trim());
             const correctIndex = hasChoices
               ? Math.max(0, options.findIndex((o) => o.trim() === question.answer.trim()))
               : 0;
             return {
               body: question.body.trim(),
-              options: question.isOrderQuestion ? options.filter((option) => option.trim()) : options.slice(0, 6),
+              options: question.isOrderQuestion
+                ? options.filter((option) => option.trim())
+                : openQuestion
+                  ? ["", "", "", "", "", ""]
+                  : options.slice(0, 6),
               correctIndex: question.isOrderQuestion ? 0 : correctIndex,
               answer: question.isOrderQuestion
                 ? question.answer.trim() || formatOrderAnswer(options)
                 : question.answer.trim(),
               note: question.hostNote?.trim() || undefined,
               tags: question.tags,
-              isOpenQuestion: question.isOrderQuestion ? false : !hasChoices,
+              isOpenQuestion: question.isOrderQuestion ? false : openQuestion || !hasChoices,
               isOrderQuestion: question.isOrderQuestion === true,
               isMatchQuestion: false,
               isImageQuestion: Boolean(question.imageUrl?.trim() || question.imageDuringQuestion),
@@ -1246,12 +1261,16 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
       ? matchPairsFromQuiz(question.options ?? [], question.matchRight ?? [], question.answer)
       : [];
     const ordered = !question.isMatchQuestion && question.isOrderQuestion ? orderItemsFromAnswer(question.answer) : [];
+    const openQuestion =
+      question.isOpenQuestion === true && question.isOrderQuestion !== true && question.isMatchQuestion !== true;
     const options = question.isMatchQuestion
       ? matchPairs.map((pair) => pair.left)
-      : ordered.length >= 2
-        ? ordered
-        : [...(question.options ?? [])];
-    while (!question.isMatchQuestion && !question.isOrderQuestion && options.length < 6) options.push("");
+      : openQuestion
+        ? []
+        : ordered.length >= 2
+          ? ordered
+          : [...(question.options ?? [])];
+    while (!question.isMatchQuestion && !question.isOrderQuestion && !openQuestion && options.length < 6) options.push("");
     const hasChoices = options.some((option) => option.trim());
     const matched = hasChoices ? options.findIndex((option) => option.trim() === question.answer.trim()) : -1;
     const input = {
@@ -1260,7 +1279,9 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         ? matchPairs.map((pair) => pair.left)
         : question.isOrderQuestion
           ? options.filter((option) => option.trim())
-          : options.slice(0, 6),
+          : openQuestion
+            ? ["", "", "", "", "", ""]
+            : options.slice(0, 6),
       matchRight: question.isMatchQuestion ? matchPairs.map((pair) => pair.right) : undefined,
       correctIndex: question.isMatchQuestion || question.isOrderQuestion ? 0 : matched >= 0 ? matched : 0,
       correctIndexes: question.isMatchQuestion || question.isOrderQuestion
@@ -1279,7 +1300,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         note: question.hostNote,
         hint: quiz?.title,
       }),
-      isOpenQuestion: question.isMatchQuestion || question.isOrderQuestion ? false : !hasChoices,
+      isOpenQuestion: question.isMatchQuestion || question.isOrderQuestion ? false : openQuestion || !hasChoices,
       isOrderQuestion: question.isOrderQuestion === true && question.isMatchQuestion !== true,
       isMatchQuestion: question.isMatchQuestion === true,
       isImageQuestion: Boolean(question.imageUrl?.trim() || question.imageDuringQuestion),
@@ -1376,7 +1397,10 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
   const editorMode = (question: QuizQuestionItem): "choice" | "open" | "order" | "match" => {
     if (question.isMatchQuestion) return "match";
     if (question.isOrderQuestion) return "order";
-    if ((question.options ?? []).some((option) => option.trim()) || choiceChecks[question.id]) return "choice";
+    if (question.isOpenQuestion) return "open";
+    if ((question.options ?? []).some((option) => option.trim()) || (choiceChecks[question.id]?.length ?? 0) > 0) {
+      return "choice";
+    }
     if (question.answer.trim()) return "open";
     return "choice";
   };
@@ -1393,6 +1417,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
       options,
       answer: formatChoiceAnswer(options, checks),
       isOrderQuestion: undefined,
+      isOpenQuestion: undefined,
       isMatchQuestion: undefined,
       matchRight: undefined,
     });
@@ -1415,6 +1440,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
     const sameItems = previous.size === next.size && Array.from(next).every((item) => previous.has(item));
     updateQuestion(question.id, {
       isOrderQuestion: true,
+      isOpenQuestion: undefined,
       isMatchQuestion: undefined,
       matchRight: undefined,
       answer: formatOrderAnswer(filled),
@@ -1444,6 +1470,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
       updateQuestion(question.id, {
         isMatchQuestion: true,
         isOrderQuestion: undefined,
+        isOpenQuestion: undefined,
         options: left,
         matchRight: left.map((_, index) => right[assign[index] ?? 0] ?? ""),
         answer: "",
@@ -1457,6 +1484,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
     updateQuestion(question.id, {
       isMatchQuestion: true,
       isOrderQuestion: undefined,
+      isOpenQuestion: undefined,
       options: mixed.left,
       matchRight: mixed.right,
       answer: mixed.answer,
@@ -1471,10 +1499,12 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         return next;
       });
       updateQuestion(question.id, {
+        isOpenQuestion: true,
         isOrderQuestion: undefined,
         isMatchQuestion: undefined,
         matchRight: undefined,
         options: undefined,
+        optionsShuffledFromBank: undefined,
       });
       return;
     }
@@ -1613,12 +1643,16 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
       throw new Error(`Otázka ${displayQuestionNumber(question)} potrebuje aspoň dve dvojice, kolo ostalo.`);
     }
     const ordered = !question.isMatchQuestion && question.isOrderQuestion ? orderItemsFromAnswer(question.answer) : [];
+    const openQuestion =
+      question.isOpenQuestion === true && question.isOrderQuestion !== true && question.isMatchQuestion !== true;
     const options = question.isMatchQuestion
       ? matchPairs.map((pair) => pair.left)
-      : ordered.length >= 2
-        ? ordered
-        : [...(question.options ?? [])];
-    while (!question.isMatchQuestion && !question.isOrderQuestion && options.length < 6) options.push("");
+      : openQuestion
+        ? []
+        : ordered.length >= 2
+          ? ordered
+          : [...(question.options ?? [])];
+    while (!question.isMatchQuestion && !question.isOrderQuestion && !openQuestion && options.length < 6) options.push("");
     const hasChoices = options.some((option) => option.trim());
     const matched = hasChoices ? options.findIndex((option) => option.trim() === answer) : -1;
     const input = {
@@ -1627,7 +1661,9 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         ? matchPairs.map((pair) => pair.left)
         : question.isOrderQuestion
           ? options.filter((option) => option.trim())
-          : options.slice(0, 6),
+          : openQuestion
+            ? ["", "", "", "", "", ""]
+            : options.slice(0, 6),
       matchRight: question.isMatchQuestion ? matchPairs.map((pair) => pair.right) : undefined,
       correctIndex: question.isMatchQuestion || question.isOrderQuestion ? 0 : matched >= 0 ? matched : 0,
       correctIndexes:
@@ -1645,7 +1681,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         note: question.hostNote,
         hint: quizRef.current?.title,
       }),
-      isOpenQuestion: question.isMatchQuestion || question.isOrderQuestion ? false : !hasChoices,
+      isOpenQuestion: question.isMatchQuestion || question.isOrderQuestion ? false : openQuestion || !hasChoices,
       isOrderQuestion: question.isOrderQuestion === true && question.isMatchQuestion !== true,
       isMatchQuestion: question.isMatchQuestion === true,
       isImageQuestion: Boolean(question.imageUrl?.trim() || question.imageDuringQuestion),
@@ -2348,7 +2384,21 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                   <input
                     className="input"
                     value={question.answer}
-                    onChange={(e) => updateQuestion(question.id, { answer: e.target.value })}
+                    onChange={(e) =>
+                      updateQuestion(
+                        question.id,
+                        question.kind === "normal"
+                          ? {
+                              answer: e.target.value,
+                              isOpenQuestion: true,
+                              isOrderQuestion: undefined,
+                              isMatchQuestion: undefined,
+                              matchRight: undefined,
+                              options: undefined,
+                            }
+                          : { answer: e.target.value }
+                      )
+                    }
                     placeholder="Správna odpoveď"
                   />
                   <MathFieldAssist value={question.answer} showHint={question.kind !== "normal"} />
