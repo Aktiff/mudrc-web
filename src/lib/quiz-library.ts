@@ -34,6 +34,8 @@ export type QuizQuestionItem = {
   optionsShuffledFromBank?: boolean;
   /** Položky na zoradenie. options je premiešané poradie na plátno, answer je správne poradie. */
   isOrderQuestion?: boolean;
+  /** Otvorená otázka: bez A–F, správna odpoveď je voľný text. Príznak drží režim aj keď je odpoveď ešte prázdna. */
+  isOpenQuestion?: boolean;
   /** Priraďovanie. options je ľavá strana (čísla), matchRight je pravá (písmená), answer je 1C, 2A, 3B. */
   isMatchQuestion?: boolean;
   matchRight?: string[];
@@ -220,6 +222,8 @@ function normalizeQuestion(input: Partial<QuizQuestionItem>): QuizQuestionItem |
   }
 
   const isMatchQuestion = input.isMatchQuestion === true;
+  const isOrderQuestion = input.isOrderQuestion === true && !isMatchQuestion;
+  const isOpenQuestion = input.isOpenQuestion === true && !isMatchQuestion && !isOrderQuestion;
   let body = ensureMusicQuestionBody(
     input.kind === "music" || isMusicBankId(typeof input.bankQuestionId === "string" ? input.bankQuestionId : "")
       ? "music"
@@ -228,13 +232,14 @@ function normalizeQuestion(input: Partial<QuizQuestionItem>): QuizQuestionItem |
   );
   let options = isMatchQuestion ? normalizeMatchColumn(input.options) : normalizeQuestionOptions(input.options);
 
-  if (!isMatchQuestion && !options?.length && body) {
+  if (!isMatchQuestion && !isOrderQuestion && !isOpenQuestion && !options?.length && body) {
     const parsed = parseEmbeddedOptions(body);
     if (parsed.options.length) {
       body = parsed.questionText;
       options = parsed.options;
     }
   }
+  if (isOpenQuestion) options = undefined;
 
   return {
     id: String(input.id),
@@ -256,7 +261,8 @@ function normalizeQuestion(input: Partial<QuizQuestionItem>): QuizQuestionItem |
     options,
     optionsShuffledFromBank:
       input.optionsShuffledFromBank === true ? true : undefined,
-    isOrderQuestion: input.isOrderQuestion === true && !isMatchQuestion ? true : undefined,
+    isOrderQuestion: isOrderQuestion ? true : undefined,
+    isOpenQuestion: isOpenQuestion ? true : undefined,
     isMatchQuestion: isMatchQuestion ? true : undefined,
     matchRight: isMatchQuestion ? normalizeMatchColumn(input.matchRight) : undefined,
     bankQuestionId: input.bankQuestionId?.trim() || undefined,

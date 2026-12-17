@@ -6,16 +6,14 @@ import { isQuestionSlotEmpty, type QuizQuestionItem } from "@/lib/quiz-library";
 import {
   findCorrectOptionIndexes,
   formatOrderAnswerKey,
+  getQuestionOptions,
   optionLetter,
-  parseEmbeddedOptions,
 } from "@/lib/quiz-question-options";
 import { displayQuestionNumber, sortQuizQuestions } from "@/lib/quiz-template";
 import MathText from "@/components/MathText";
 
 function choicesOf(question: QuizQuestionItem): string[] {
-  const stored = (question.options ?? []).map((option) => option.trim()).filter(Boolean);
-  if (stored.length) return stored;
-  return parseEmbeddedOptions(question.body).options;
+  return getQuestionOptions(question);
 }
 
 function answerLine(question: QuizQuestionItem): { letter: string; text: string } {

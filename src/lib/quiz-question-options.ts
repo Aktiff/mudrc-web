@@ -43,7 +43,12 @@ export function normalizeQuestionOptions(raw: unknown): string[] | undefined {
   return options.length ? options : undefined;
 }
 
+function isOpenAnswerQuestion(question: QuizQuestionItem): boolean {
+  return question.isOpenQuestion === true && question.isOrderQuestion !== true && question.isMatchQuestion !== true;
+}
+
 export function getQuestionOptions(question: QuizQuestionItem): string[] {
+  if (isOpenAnswerQuestion(question)) return [];
   if (question.options?.length) {
     return question.options.filter((option) => typeof option === "string" && option.trim());
   }
@@ -52,7 +57,7 @@ export function getQuestionOptions(question: QuizQuestionItem): string[] {
 
 export function getQuestionBodyText(question: QuizQuestionItem): string {
   const body = typeof question.body === "string" ? question.body : "";
-  if (question.options?.length) {
+  if (isOpenAnswerQuestion(question) || question.options?.length) {
     return body.trim();
   }
   const parsed = parseEmbeddedOptions(body);
