@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 async function revalidatePollPages(slug: string) {
   try {
-    const { events } = await readEvents();
+    const { events } = await readEvents({ fresh: true });
     const event = events.find((entry) => entry.slug === slug);
     if (event) {
       const base = eventPath(event);
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const data = await getPollAdminData(slug, venue);
-    const { events } = await readEvents();
+    const { events } = await readEvents({ fresh: true });
     const event = events.find((entry) => entry.slug === slug);
     const publicPath = event ? eventPath(event) : `/kvizy/prievidza/${slug}`;
 
@@ -74,7 +74,7 @@ export async function PATCH(req: NextRequest) {
     await revalidatePollPages(slug);
 
     const data = await getPollAdminData(slug, venue);
-    const { events } = await readEvents();
+    const { events } = await readEvents({ fresh: true });
     const event = events.find((entry) => entry.slug === slug);
     const publicPath = event ? `${eventPath(event)}/hlasovanie` : `/kvizy/prievidza/${slug}/hlasovanie`;
     return NextResponse.json({ ok: true, ...data, publicPath });

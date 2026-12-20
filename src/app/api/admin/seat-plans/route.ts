@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     let matchedEvent: Awaited<ReturnType<typeof readEvents>>["events"][number] | undefined;
 
     if (eventSlug) {
-      const { events } = await readEvents();
+      const { events } = await readEvents({ fresh: true });
       matchedEvent = events.find((entry) => entry.slug === eventSlug);
       if (matchedEvent) {
         venue = venue || matchedEvent.venue;

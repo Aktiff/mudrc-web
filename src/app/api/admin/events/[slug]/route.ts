@@ -125,7 +125,7 @@ export async function PUT(req: NextRequest, { params }: { params: { slug: string
 
   try {
     if (promoChecklistToggle) {
-      const { events } = await readEvents();
+      const { events } = await readEvents({ fresh: true });
       const event = events.find((entry) => entry.slug === params.slug);
       if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
       const updated = await patchEvent(params.slug, {

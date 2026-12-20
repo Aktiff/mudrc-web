@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/seo";
 import { readEvents } from "@/lib/storage";
 import { quizTypeOrDefault } from "@/lib/quiz-type";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 type PageProps = { params: { slug: string; date: string } };
 

@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   const quizDate = url.searchParams.get("date");
 
   try {
-    const { events } = await readEvents();
+    const { events } = await readEvents({ fresh: true });
     const diagnostics = getStorageDiagnostics();
     const stored = await readAllStoredQuizzes();
     const { registrations } = await readRegistrations();

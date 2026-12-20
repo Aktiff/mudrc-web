@@ -16,6 +16,6 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
   const publicEvent = toPublicEvent(event);
   const leagueTable = collapseLeagueTable(publicEvent.leagueTable ?? [], groups);
   return NextResponse.json({ ...publicEvent, leagueTable, _storage: storage }, {
-    headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
+    headers: { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=120" },
   });
 }

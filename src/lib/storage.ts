@@ -486,24 +486,23 @@ async function currentEventsSnapshot(): Promise<{ events: QuizEvent[]; savedAt: 
   return { events: pointed.events, savedAt };
 }
 
-/** Najnovší súbor verzie. Prepísaný pointer sa nepoužije, ak je starší. */
+const PUBLIC_EVENTS_TTL_MS = 20_000;
+
+/**
+ * Verejné čítanie ide cez current pointer (jeden get).
+ * Zoznam verzií ostáva len ako záloha, keď pointer chýba.
+ */
 async function readEventsPointer(): Promise<QuizEvent[] | null> {
   try {
-    const [fromVersion, fromCurrent] = await Promise.all([
-      newestEventsSnapshot().catch(() => null),
-      currentEventsSnapshot().catch(() => null),
-    ]);
-    let events: QuizEvent[] | null = null;
-    if (fromVersion && fromCurrent) {
-      events = (fromVersion.savedAt >= fromCurrent.savedAt ? fromVersion : fromCurrent).events;
-    } else if (fromVersion) {
-      events = fromVersion.events;
-    } else if (fromCurrent) {
-      events = fromCurrent.events;
+    const fromCurrent = await currentEventsSnapshot().catch(() => null);
+    if (fromCurrent?.events) {
+      rememberPointed(EVENTS_CURRENT_KEY, fromCurrent.events);
+      return fromCurrent.events;
     }
-    if (events) {
-      rememberPointed(EVENTS_CURRENT_KEY, events);
-      return events;
+    const fromVersion = await newestEventsSnapshot().catch(() => null);
+    if (fromVersion?.events) {
+      rememberPointed(EVENTS_CURRENT_KEY, fromVersion.events);
+      return fromVersion.events;
     }
   } catch (error) {
     console.error("events pointer read failed:", error);
@@ -555,6 +554,35 @@ async function persistEventsBlob(events: QuizEvent[]): Promise<void> {
     { cacheControlMaxAge: 0 }
   );
   rememberPointed(EVENTS_CURRENT_KEY, prepared);
+  eventsMemory = null;
+  void pruneEventsVersions(key);
+}
+
+async function pruneEventsVersions(keepKey: string): Promise<void> {
+  if (!shouldReadBlob()) return;
+  try {
+    const blobs = await listBlobsByPrefix(EVENTS_VERSION_PREFIX);
+    const newest = [...blobs]
+      .sort((a, b) => b.uploadedAt - a.uploadedAt || b.pathname.localeCompare(a.pathname))
+      .slice(0, 8)
+      .map((blob) => blob.pathname);
+    const keep = new Set([keepKey, ...newest]);
+    const stale = blobs
+      .filter((blob) => !keep.has(blob.pathname))
+      .sort((a, b) => a.uploadedAt - b.uploadedAt)
+      .slice(0, 12);
+    await Promise.all(
+      stale.map(async (blob) => {
+        try {
+          await del(blob.pathname, blobAuthOptions());
+        } catch {
+          /* starý súbor už nemusí byť */
+        }
+      })
+    );
+  } catch {
+    /* prune nesmie zhodiť zápis */
+  }
 }
 
 async function listRegistrationBlobIds(): Promise<string[]> {
@@ -899,7 +927,7 @@ export async function hasQuizForDate(eventSlug: string, date: string): Promise<b
   const stored = await readStoredQuiz(eventSlug, key);
   if (stored) return true;
 
-  const { events } = await readEvents();
+  const { events } = await readEvents({ fresh: true });
   const event = events.find((entry) => entry.slug === eventSlug);
   if (!event) return false;
   return !!findQuizResult(event.pastResults ?? [], key);
@@ -922,7 +950,19 @@ export async function persistEvents(events: QuizEvent[]): Promise<void> {
 
 let splittingVenueQuizType = false;
 
-async function loadEvents(): Promise<QuizEvent[]> {
+let eventsMemory: { at: number; events: QuizEvent[] } | null = null;
+
+function recallEventsMemory(maxAgeMs: number): QuizEvent[] | null {
+  if (!eventsMemory) return null;
+  if (Date.now() - eventsMemory.at > maxAgeMs) return null;
+  return eventsMemory.events;
+}
+
+async function loadEvents(options?: { fresh?: boolean }): Promise<QuizEvent[]> {
+  if (!options?.fresh) {
+    const cached = recallEventsMemory(PUBLIC_EVENTS_TTL_MS);
+    if (cached) return cached;
+  }
   const base = await loadEventsBase();
   const split = base.map((event) => {
     const next = splitVenueQuizType(event.venue, event.quizType);
@@ -944,7 +984,9 @@ async function loadEvents(): Promise<QuizEvent[]> {
   } catch (error) {
     console.error("loadQuizzes failed:", error);
   }
-  return enrichEventsWithQuizzes(changed ? split : base, quizzes);
+  const enriched = enrichEventsWithQuizzes(changed ? split : base, quizzes);
+  eventsMemory = { at: Date.now(), events: enriched };
+  return enriched;
 }
 
 function normalizeRegistration(reg: Registration & { eventSlug?: string }): Registration {
@@ -1250,6 +1292,7 @@ export async function updateEvents(
   options?: WriteOptions
 ): Promise<{ events: QuizEvent[] }> {
   const quizzes = await loadQuizzes();
+  eventsMemory = null;
   const base = await loadEventsBase();
   const current = enrichEventsWithQuizzes(base, quizzes);
   const nextEnriched = await mutator(structuredClone(current));
@@ -1390,11 +1433,11 @@ export async function getEventsStorageMeta(): Promise<{
   eventCount: number;
 }> {
   if (shouldReadBlob()) {
-    const fromBlob = await loadEventsFromBlobOptional();
+    const cached = recallEventsMemory(PUBLIC_EVENTS_TTL_MS);
     return {
       source: "blob",
       configured: true,
-      eventCount: fromBlob?.length ?? 0,
+      eventCount: cached?.length ?? 0,
     };
   }
   return { source: "local", configured: !isVercel, eventCount: readLocalEvents().events.length };
@@ -1442,9 +1485,9 @@ export async function updateRegistrations(
   throw new Error("Nepodarilo sa ulozit registracie.");
 }
 
-export async function readEvents(): Promise<{ events: QuizEvent[] }> {
+export async function readEvents(options?: { fresh?: boolean }): Promise<{ events: QuizEvent[] }> {
   try {
-    const loaded = sortEventsByDate(await loadEvents());
+    const loaded = sortEventsByDate(await loadEvents(options));
     return { events: loaded.filter(isValidStoredEvent) };
   } catch (error) {
     console.error("readEvents error:", error);
@@ -1457,7 +1500,7 @@ export async function readEvents(): Promise<{ events: QuizEvent[] }> {
 /** Všetky záznamy vrátane neúplných — pre admin a kontrolu slug. */
 export async function readAllEventsRaw(): Promise<{ events: QuizEvent[] }> {
   try {
-    return { events: sortEventsByDate(await loadEvents()) };
+    return { events: sortEventsByDate(await loadEvents({ fresh: true })) };
   } catch (error) {
     console.error("readAllEventsRaw error:", error);
     const fallback = sortEventsByDate(readBundledSeedEvents());
@@ -1776,7 +1819,7 @@ export async function readQuizResult(slug: string, quizParam: string) {
     };
   }
 
-  const { events } = await readEvents();
+  const { events } = await readEvents({ fresh: true });
   const event = events.find((e) => e.slug === slug);
   if (!event) return null;
   const result = findQuizResult(event.pastResults ?? [], quizParam);

@@ -18,7 +18,7 @@ import { formatDuration, formatEventDateLabel, isRegistrationOpen, leagueTeamNam
 import { isExternalEvent } from "@/lib/event-normalize";
 import type { RegionSlug } from "@/lib/regions";
 import { getRegion } from "@/lib/regions";
-import { mediaUrlForBrowser } from "@/lib/media-url";
+import { coverMediaSrc } from "@/lib/media-url";
 import { quizTypeOrDefault, venueQuizLabel } from "@/lib/quiz-type";
 import { visibleRuleTexts } from "@/lib/quiz-rules";
 import { collapseLeagueTable, type LeagueMergeGroup } from "@/lib/team-links";
@@ -87,12 +87,12 @@ export default function EventDetailPage({
           </div>
         </section>
 
-        {mediaUrlForBrowser(event.imageUrl) && (
+        {coverMediaSrc(event.imageUrl) && (
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
             <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-brand-border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={mediaUrlForBrowser(event.imageUrl)!}
+                src={coverMediaSrc(event.imageUrl)!}
                 alt={`Kvíz ${event.venue}, ${event.city}`}
                 className="absolute inset-0 w-full h-full object-cover"
               />

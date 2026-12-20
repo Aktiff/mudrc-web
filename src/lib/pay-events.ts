@@ -192,7 +192,7 @@ function toOption(card: QuizEvent & { listingKey: string; termQuery?: string }):
 
 export async function listPayQuizzes(): Promise<PayQuizOption[]> {
   await ensurePayTestEvent();
-  const { events } = await readEvents();
+  const { events } = await readEvents({ fresh: true });
   const visible = events.filter((e) => isQuizVisible(e) && !isExternalEvent(e));
   const cards = publicQuizCards(visible).map(toOption);
   const demo = getPayStagingDemoQuiz();
@@ -238,7 +238,7 @@ export async function resolvePayQuiz(
     return demo;
   }
 
-  const { events } = await readEvents();
+  const { events } = await readEvents({ fresh: true });
   const event = events.find((e) => e.slug === eventSlug);
   if (!event || !isQuizVisible(event) || isExternalEvent(event)) return null;
 

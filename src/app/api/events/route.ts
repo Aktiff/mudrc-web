@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     { events: filtered, _storage: storage },
     {
       headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=120",
       },
     }
   );

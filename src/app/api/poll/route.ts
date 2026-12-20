@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
   try {
     await upsertPollVote({ eventSlug, teamName, optionDates });
-    const { events } = await readEvents();
+    const { events } = await readEvents({ fresh: true });
     const event = events.find((entry) => entry.slug === eventSlug);
     const data = await getPollPublicData(eventSlug, event?.venue);
     return pollJson({ ok: true, poll: data });

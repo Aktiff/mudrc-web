@@ -43,6 +43,9 @@ export function buildPayTestEvent(): QuizEvent {
 }
 
 let ensureInFlight: Promise<QuizEvent> | null = null;
+let ensuredAt = 0;
+let ensuredEvent: QuizEvent | null = null;
+const ENSURE_TTL_MS = 60_000;
 
 /**
  * Create-if-missing only for the pay dry-run venue.
@@ -51,20 +54,28 @@ let ensureInFlight: Promise<QuizEvent> | null = null;
  * and remain editable like any other quiz.
  */
 export async function ensurePayTestEvent(): Promise<QuizEvent> {
+  if (ensuredEvent && Date.now() - ensuredAt < ENSURE_TTL_MS) return ensuredEvent;
   if (ensureInFlight) return ensureInFlight;
 
   ensureInFlight = (async () => {
     const desired = buildPayTestEvent();
     try {
-      const { events } = await readEvents();
+      const { events } = await readEvents({ fresh: true });
       const existing = events.find((e) => e.slug === PAY_TEST_EVENT_SLUG);
-      if (existing) return existing;
+      if (existing) {
+        ensuredEvent = existing;
+        ensuredAt = Date.now();
+        return existing;
+      }
 
       const { events: next } = await updateEvents((list) => {
         if (list.some((e) => e.slug === PAY_TEST_EVENT_SLUG)) return list;
         return [...list, desired];
       });
-      return next.find((e) => e.slug === PAY_TEST_EVENT_SLUG) ?? desired;
+      const saved = next.find((e) => e.slug === PAY_TEST_EVENT_SLUG) ?? desired;
+      ensuredEvent = saved;
+      ensuredAt = Date.now();
+      return saved;
     } catch (error) {
       console.error("ensurePayTestEvent failed:", error);
       return desired;

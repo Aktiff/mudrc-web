@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function getVenueTitle(slug: string): Promise<string> {
-  const { events } = await readEvents();
+  const { events } = await readEvents({ fresh: true });
   return events.find((event) => event.slug === slug)?.venue ?? slug;
 }
 

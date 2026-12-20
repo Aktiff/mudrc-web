@@ -4,7 +4,7 @@ import { buildPageMetadata } from "@/lib/seo";
 import { readEvents } from "@/lib/storage";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 type LayoutProps = { params: { slug: string }; children: React.ReactNode };
 

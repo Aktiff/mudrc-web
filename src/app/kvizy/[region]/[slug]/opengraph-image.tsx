@@ -4,7 +4,7 @@ import { getPublicEvent } from "@/lib/public-events";
 import { isRegionSlug } from "@/lib/regions";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 

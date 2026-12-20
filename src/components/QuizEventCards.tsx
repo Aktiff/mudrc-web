@@ -15,7 +15,7 @@ import { eventExternalUrl, isExternalEvent } from "@/lib/event-normalize";
 import { publicQuizCards } from "@/lib/future-quizzes";
 import { eventPath } from "@/lib/regions";
 import { quizTypeOrDefault, venueQuizLabel } from "@/lib/quiz-type";
-import { mediaUrlForBrowser } from "@/lib/media-url";
+import { coverMediaSrc } from "@/lib/media-url";
 import RegistrationAction from "./RegistrationAction";
 const RegistrationModal = dynamic(() => import("./RegistrationModal"), { ssr: false });
 
@@ -29,7 +29,7 @@ function EventCoverImage({
   priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  const resolved = mediaUrlForBrowser(src);
+  const resolved = coverMediaSrc(src);
 
   if (!resolved || failed) {
     return <span className="text-7xl opacity-10">🎉</span>;

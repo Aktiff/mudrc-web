@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const [{ events }, { registrations }, payTeams] = await Promise.all([
-      readEvents(),
+      readEvents({ fresh: true }),
       readRegistrations(),
       readPayTeams(),
     ]);

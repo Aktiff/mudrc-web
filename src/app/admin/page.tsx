@@ -27,7 +27,7 @@ export default async function AdminDashboard() {
     });
   }
   const [{ events: allEvents }, { registrations }, payTeams] = await Promise.all([
-    readEvents(),
+    readEvents({ fresh: true }),
     readRegistrations(),
     isModerator ? Promise.resolve([]) : readPayTeams(),
   ]);

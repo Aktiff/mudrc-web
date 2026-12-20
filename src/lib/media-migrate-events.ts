@@ -6,7 +6,7 @@ export async function migrateEventImagesToBlob() {
     return { ok: false as const, error: "Blob nie je nakonfigurovaný." };
   }
 
-  const { events } = await readEvents();
+  const { events } = await readEvents({ fresh: true });
   const migrated: string[] = [];
   const skipped: string[] = [];
   const failed: { slug: string; reason: string }[] = [];
