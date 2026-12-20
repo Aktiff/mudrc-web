@@ -14,6 +14,7 @@ import {
   MAX_VIDEO_SERVER_BYTES,
 } from "@/lib/video-upload";
 import { uploadBlobMedia, uploadEventImageToBlob } from "@/lib/blob-media";
+import { compressVenueCover } from "@/lib/cover-image";
 import { shouldWriteBlob } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -123,10 +124,18 @@ export async function POST(req: NextRequest) {
     }
 
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-    const buffer = Buffer.from(await file.arrayBuffer());
+    let buffer = Buffer.from(await file.arrayBuffer());
+    let contentType = file.type || "image/jpeg";
+    let storedExt = ext;
+    if (kind === "cover") {
+      const compressed = await compressVenueCover(buffer);
+      buffer = Buffer.from(compressed.data);
+      contentType = compressed.contentType;
+      storedExt = compressed.ext;
+    }
 
     if (shouldWriteBlob()) {
-      const url = await uploadEventImageToBlob(buffer, file.type || "image/jpeg", ext);
+      const url = await uploadEventImageToBlob(buffer, contentType, storedExt);
       return NextResponse.json({ url });
     }
 
@@ -139,7 +148,7 @@ export async function POST(req: NextRequest) {
 
     const uploadDir = path.join(process.cwd(), "public/uploads");
     fs.mkdirSync(uploadDir, { recursive: true });
-    const filename = `${Date.now()}.${ext}`;
+    const filename = `${Date.now()}.${storedExt}`;
     fs.writeFileSync(path.join(uploadDir, filename), buffer);
     return NextResponse.json({ url: `/uploads/${filename}` });
   } catch (error) {

@@ -10,7 +10,7 @@ export default function LigaList() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/events?view=liga&_=${Date.now()}`, { cache: "no-store" })
+    fetch("/api/events?view=liga")
       .then((r) => r.json())
       .then((d) => setEvents(d.events ?? []))
       .finally(() => setLoading(false));

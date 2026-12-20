@@ -18,7 +18,7 @@ export async function POST(_req: Request, { params }: { params: { slug: string }
   }
 
   try {
-    const { events } = await readEvents();
+    const { events } = await readEvents({ fresh: true });
     const current = events.find((event) => event.slug === params.slug);
     const mergedPastResults = mergePastResults(seed.pastResults, current?.pastResults ?? []);
     const rebuilt = rebuildLeagueFromPastResults(mergedPastResults, params.slug);

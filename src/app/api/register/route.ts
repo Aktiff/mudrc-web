@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   let storedQuizDate = "";
   let nearestDate = "";
   if (slug) {
-    const { events } = await readEvents();
+    const { events } = await readEvents({ fresh: true });
     const event = events.find((entry) => entry.slug === slug);
     if (event) {
       if (isExternalEvent(event)) {

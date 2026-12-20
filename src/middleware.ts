@@ -69,11 +69,17 @@ export function middleware(req: NextRequest) {
       pathname === "/apple-icon" ||
       pathname.startsWith("/opengraph-image");
 
+    const noStore = "private, no-cache, no-store, max-age=0, must-revalidate";
     if (!passThrough) {
       const url = req.nextUrl.clone();
       url.pathname = pathname === "/" ? "/pay" : `/pay${pathname}`;
-      return NextResponse.rewrite(url);
+      const rewritten = NextResponse.rewrite(url);
+      rewritten.headers.set("Cache-Control", noStore);
+      return rewritten;
     }
+    const passed = NextResponse.next();
+    passed.headers.set("Cache-Control", noStore);
+    return passed;
   }
 
   const isAdminPage = pathname.startsWith("/admin") && !pathname.startsWith("/admin/login");

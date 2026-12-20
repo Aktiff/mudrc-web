@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await restoreEventsFromSeed(slugs);
-    const { events } = await readEvents();
+    const { events } = await readEvents({ fresh: true });
 
     for (const slug of result.restored) {
       const event = events.find((entry) => entry.slug === slug);

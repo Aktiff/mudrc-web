@@ -10,7 +10,7 @@ import EventDetailPage from "@/components/EventDetailPage";
 import JsonLd from "@/components/JsonLd";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 type PageProps = {
   params: { region: string; slug: string };

@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site-url";
 import { readEvents } from "@/lib/storage";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { events } = await readEvents();

@@ -62,10 +62,36 @@ const nextConfig = {
     return config;
   },
   async headers() {
+    const noStore = [
+      { key: "Cache-Control", value: "private, no-cache, no-store, max-age=0, must-revalidate" },
+    ];
+    const publicShortCache = [
+      { key: "Cache-Control", value: "public, max-age=0, s-maxage=30, stale-while-revalidate=120" },
+    ];
     return [
       {
-        source: "/((?!admin|api|_next).*)",
-        headers: [{ key: "Cache-Control", value: "private, no-cache, no-store, max-age=0, must-revalidate" }],
+        source: "/:path*",
+        has: [{ type: "host", value: "pay.mudrc.sk" }],
+        headers: noStore,
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "pay.localhost" }],
+        headers: noStore,
+      },
+      { source: "/admin/:path*", headers: noStore },
+      { source: "/pay/:path*", headers: noStore },
+      { source: "/zasadacie/:path*", headers: noStore },
+      { source: "/kvizy/:region/:slug/hlasovanie", headers: noStore },
+      { source: "/api/admin/:path*", headers: noStore },
+      { source: "/api/pay/:path*", headers: noStore },
+      { source: "/api/register", headers: noStore },
+      { source: "/api/poll", headers: noStore },
+      { source: "/api/zasadacie/:path*", headers: noStore },
+      { source: "/api/finance/:path*", headers: noStore },
+      {
+        source: "/((?!admin|api|pay|zasadacie|_next).*)",
+        headers: publicShortCache,
       },
     ];
   },

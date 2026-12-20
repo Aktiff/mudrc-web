@@ -176,7 +176,7 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
     );
   }
 
-  const { events } = await readEvents();
+  const { events } = await readEvents({ fresh: true });
   const saved = events.find((e) => e.slug === params.slug);
 
   await revalidatePublicEventPaths(params.slug);

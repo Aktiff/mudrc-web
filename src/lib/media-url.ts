@@ -22,6 +22,17 @@ export function isSupabaseUploadsUrl(url: string): boolean {
  * Uložená URL → src pre img/audio/video.
  * Staré odkazy na cudzie úložisko a legacy /uploads/ idú cez /api/media/supabase/… (410, súbor treba nahrať znova).
  */
+const COVER_WIDTH_PARAM = "w=1200";
+
+/** Verejné karty a detail podniku: menšia verzia Blob coveru. */
+export function coverMediaSrc(storedUrl: string | undefined): string | undefined {
+  const resolved = resolveMediaSrc(storedUrl);
+  if (!resolved) return undefined;
+  if (!resolved.startsWith("/api/media/events/")) return resolved;
+  if (/[?&]w=\d+/.test(resolved)) return resolved;
+  return `${resolved}${resolved.includes("?") ? "&" : "?"}${COVER_WIDTH_PARAM}`;
+}
+
 export function resolveMediaSrc(storedUrl: string | undefined): string | undefined {
   const trimmed = storedUrl?.trim();
   if (!trimmed) return undefined;
@@ -55,7 +66,7 @@ export function playbackMediaSrc(storedUrl: string | undefined): string | undefi
 }
 
 export function absoluteMediaUrl(storedUrl: string | undefined): string | undefined {
-  const browser = resolveMediaSrc(storedUrl);
+  const browser = coverMediaSrc(storedUrl);
   if (!browser) return undefined;
   if (browser.startsWith("http://") || browser.startsWith("https://")) return browser;
   return absoluteUrl(browser);

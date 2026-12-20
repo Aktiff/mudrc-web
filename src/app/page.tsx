@@ -13,8 +13,7 @@ import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site-url";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 30;
 
 export function generateMetadata() {
   return buildHomepageMetadata();

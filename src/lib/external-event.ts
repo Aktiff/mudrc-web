@@ -47,18 +47,22 @@ export function buildExternalSilvesterEvent(): QuizEvent {
 }
 
 let ensureInFlight: Promise<QuizEvent> | null = null;
+let ensuredAt = 0;
+let ensuredEvent: QuizEvent | null = null;
+const ENSURE_TTL_MS = 60_000;
 
 /**
  * Idempotent: creates or refreshes the public Silvester external-link event.
  * Leaves the pay test venue (`test-platby-silvester`) alone.
  */
 export async function ensureExternalSilvesterEvent(): Promise<QuizEvent> {
+  if (ensuredEvent && Date.now() - ensuredAt < ENSURE_TTL_MS) return ensuredEvent;
   if (ensureInFlight) return ensureInFlight;
 
   ensureInFlight = (async () => {
     const desired = buildExternalSilvesterEvent();
     try {
-      const { events } = await readEvents();
+      const { events } = await readEvents({ fresh: true });
       const existing = events.find((e) => e.slug === EXTERNAL_SILVESTER_SLUG);
       const needsWrite =
         !existing ||
@@ -70,7 +74,11 @@ export async function ensureExternalSilvesterEvent(): Promise<QuizEvent> {
         normalizeExternalUrl(existing.externalUrl) !== desired.externalUrl ||
         existing.active === false;
 
-      if (!needsWrite && existing) return existing;
+      if (!needsWrite && existing) {
+        ensuredEvent = existing;
+        ensuredAt = Date.now();
+        return existing;
+      }
 
       const { events: next } = await updateEvents((list) => {
         const idx = list.findIndex((e) => e.slug === EXTERNAL_SILVESTER_SLUG);
@@ -93,7 +101,10 @@ export async function ensureExternalSilvesterEvent(): Promise<QuizEvent> {
         };
         return copy;
       });
-      return next.find((e) => e.slug === EXTERNAL_SILVESTER_SLUG) ?? desired;
+      const saved = next.find((e) => e.slug === EXTERNAL_SILVESTER_SLUG) ?? desired;
+      ensuredEvent = saved;
+      ensuredAt = Date.now();
+      return saved;
     } catch (error) {
       console.error("ensureExternalSilvesterEvent failed:", error);
       return desired;
