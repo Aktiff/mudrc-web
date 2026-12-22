@@ -28,6 +28,7 @@ const EVENTS_CURRENT_KEY = "mudrc/events/current.json";
 
 const eventsPath = path.join(process.cwd(), "src/data/events.json");
 const eventsLocalPath = path.join(process.cwd(), "src/data/events.local.json");
+const quizzesLocalPath = path.join(process.cwd(), "src/data/quizzes.local.json");
 const regsPath = path.join(process.cwd(), "src/data/registrations.json");
 const regsLocalPath = path.join(process.cwd(), "src/data/registrations.local.json");
 
@@ -665,7 +666,7 @@ function normalizeStoredQuiz(quiz: StoredQuiz): StoredQuiz {
   };
 }
 
-function enrichEventsWithQuizzes(events: QuizEvent[], quizzes: StoredQuiz[]): QuizEvent[] {
+export function enrichEventsWithQuizzes(events: QuizEvent[], quizzes: StoredQuiz[]): QuizEvent[] {
   if (!quizzes.length) return events;
   return events.map((event) => {
     const eventQuizzes = quizzes
@@ -727,12 +728,23 @@ export async function rebuildLeagueTableForEvent(event: QuizEvent): Promise<{
   return rebuilt;
 }
 
-async function loadQuizzesRaw(): Promise<StoredQuiz[]> {
-  const fromBlob = await readAppStorageBlob<{ quizzes?: StoredQuiz[] }>(QUIZZES_APP_BLOB);
-  if (fromBlob && Array.isArray(fromBlob.quizzes)) {
-    return fromBlob.quizzes.map(normalizeStoredQuiz);
+function readLocalQuizzes(): StoredQuiz[] | null {
+  try {
+    if (!fs.existsSync(quizzesLocalPath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(quizzesLocalPath, "utf-8")) as { quizzes?: StoredQuiz[] };
+    if (!Array.isArray(parsed.quizzes)) return null;
+    return parsed.quizzes.map(normalizeStoredQuiz);
+  } catch (error) {
+    console.error("readLocalQuizzes error:", error);
+    return null;
   }
+}
 
+function writeLocalQuizzes(quizzes: StoredQuiz[]) {
+  fs.writeFileSync(quizzesLocalPath, JSON.stringify({ quizzes }, null, 2), "utf-8");
+}
+
+function quizzesFromSeedEvents(): StoredQuiz[] {
   const events = readBundledSeedEvents();
   const extracted: StoredQuiz[] = [];
   for (const event of events) {
@@ -743,6 +755,17 @@ async function loadQuizzesRaw(): Promise<StoredQuiz[]> {
     }
   }
   return extracted;
+}
+
+async function loadQuizzesRaw(): Promise<StoredQuiz[]> {
+  const fromBlob = await readAppStorageBlob<{ quizzes?: StoredQuiz[] }>(QUIZZES_APP_BLOB);
+  if (fromBlob && Array.isArray(fromBlob.quizzes)) {
+    return fromBlob.quizzes.map(normalizeStoredQuiz);
+  }
+
+  const fromLocal = readLocalQuizzes();
+  if (fromLocal) return fromLocal;
+  return quizzesFromSeedEvents();
 }
 
 const QUIZ_PLAYER_RECOVERY = 1;
@@ -815,6 +838,7 @@ async function persistQuizzes(quizzes: StoredQuiz[]): Promise<void> {
   if (isVercel) {
     throw new Error("Úložisko nie je dostupné. Vo Verceli nastav BLOB_STORE_ID / token.");
   }
+  writeLocalQuizzes(quizzes);
 }
 
 async function migrateQuizzesFromLegacy(events: QuizEvent[]): Promise<StoredQuiz[]> {

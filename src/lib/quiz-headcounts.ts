@@ -53,7 +53,7 @@ function storedTeamPlayers(team: PastResultTeam): number {
 export function quizStatFromResult(event: QuizEvent, result: PastResult): QuizStatRow {
   const key = quizResultKey(result);
   const seed = `${event.slug}|${key}`;
-  const detailed = result.teams ?? [];
+  const detailed = (result.teams ?? []).filter((team) => team.teamName.trim());
   const hasStoredTeamPlayers = detailed.some((team) => storedTeamPlayers(team) > 0);
   const storedTotal =
     typeof result.playerCount === "number" && result.playerCount > 0 ? Math.round(result.playerCount) : 0;

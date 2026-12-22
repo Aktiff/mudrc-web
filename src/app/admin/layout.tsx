@@ -127,7 +127,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </aside>
 
-      <nav className="lg:hidden fixed top-16 inset-x-0 z-30 bg-brand-card/95 backdrop-blur border-b border-brand-border px-3 py-2 overflow-x-auto overscroll-x-contain">
+      <nav className="lg:hidden fixed top-[65px] inset-x-0 z-50 bg-brand-card border-b border-brand-border px-3 py-2 overflow-x-auto overflow-y-hidden overscroll-x-contain">
         <div className="flex items-center gap-1 min-w-max">
           {navItems.map((item) => {
             const active = item.isActive
@@ -152,7 +152,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </nav>
 
-      <main className={`box-border min-w-0 max-w-full overflow-x-clip mt-16 pt-14 lg:pt-8 px-4 sm:px-8 lg:px-10 lg:ml-56 lg:w-[calc(100%-14rem)] ${
+      <main className={`box-border min-w-0 max-w-full overflow-x-clip mt-[65px] pt-14 lg:pt-8 px-4 sm:px-8 lg:px-10 lg:ml-56 lg:w-[calc(100%-14rem)] ${
         pathname.startsWith("/admin/zasadacie/") && pathname !== "/admin/zasadacie"
           ? "py-4 lg:py-5 pb-10"
           : "py-6 lg:py-10 pb-12"
