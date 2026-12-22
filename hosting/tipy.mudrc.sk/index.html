@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tipovačka · tipy.mudrc.sk</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="description" content="Tipovačka — tipni celebrity. Výhra: fľaša ginu." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/app.css?v=16" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="site-header">
+      <h1>Tipovačka</h1>
+    </header>
+
+    <p id="message" class="msg" hidden></p>
+
+    <section id="settled" class="card section" hidden>
+      <p class="eyebrow">Súťaž uzavretá</p>
+      <p id="settled-text" style="font-size:1.15rem;margin:.4rem 0 0"></p>
+    </section>
+
+    <section id="auth-guest" class="section">
+      <div class="auth-stack">
+        <div class="card auth-panel">
+          <p class="eyebrow">Povinné prihlásenie</p>
+          <h2 class="auth-title">Prihlás sa cez Google</h2>
+          <p class="muted">
+            Bez Google účtu tipovačku neuvidíš. Po prihlásení si nastavíš prezývku a tipuješ.
+          </p>
+          <p id="auth-note" class="muted auth-note" hidden></p>
+          <div class="auth-actions">
+            <a class="btn btn-primary" id="google-login-btn" href="/api/auth-google.php">Prihlásiť sa cez Google</a>
+          </div>
+          <div id="dev-box" class="dev-box" hidden>
+            <p class="muted">Dev login (len keď allow_dev_login)</p>
+            <label>Meno<input id="dev-name" value="Dev Tipér" /></label>
+            <label>E-mail<input id="dev-email" type="email" value="dev@tipy.local" /></label>
+            <button type="button" class="btn btn-outline" id="dev-login-btn">Dev login</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="auth-user" class="section" hidden>
+      <div class="user-bar">
+        <div class="user-hello">
+          <div id="user-name" class="user-name"></div>
+          <div id="user-email" class="muted"></div>
+          <div id="user-credits" class="user-credits" hidden>Kredity: <strong id="credits-value">0</strong></div>
+          <button type="button" class="linkish" id="nick-toggle">Zmeniť prezývku</button>
+          <form id="nick-form" class="nick-form" hidden>
+            <span class="nick-row">
+              <input id="nick-input" name="nickname" required autocomplete="nickname" maxlength="64" placeholder="Nová prezývka" />
+              <button type="submit" class="btn btn-outline btn-sm" id="nick-btn">Uložiť</button>
+              <button type="button" class="btn btn-outline btn-sm" id="nick-cancel">Zrušiť</button>
+            </span>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <div id="app-main" hidden>
+      <div class="contests" id="contests">
+        <details class="contest-acc" id="contest-1" open>
+          <summary class="contest-summary">
+            <span class="contest-summary-main">
+              <span class="contest-num">Súťaž #1</span>
+              <span class="contest-title" id="contest-title">Ktorá celebrita umrie prvá?</span>
+            </span>
+            <span class="contest-prize">
+              Cena: <strong id="contest-prize">fľaša ginu</strong>
+            </span>
+          </summary>
+
+          <div class="contest-body">
+            <div class="contest-toolbar">
+              <p id="picks-hint" class="muted">Vyber 3 celebrity.</p>
+              <div class="actions">
+                <button type="button" class="btn btn-outline" id="save-btn">Uložiť</button>
+                <button type="button" class="btn btn-primary" id="lock-btn">Zamknúť tipy</button>
+              </div>
+            </div>
+            <p id="odds-hint" class="muted odds-hint"></p>
+
+            <div class="contest-grid">
+              <div class="contest-col">
+                <div id="pick-fields" class="pick-fields">
+                  <div class="ac-field" data-slot="0">
+                    <label for="tip-0">Tip 1 <span class="kurz" id="kurz-0"></span></label>
+                    <input id="tip-0" class="ac-input" type="text" autocomplete="off" spellcheck="false"
+                      placeholder="Začni písať meno celebrity…" />
+                    <div id="tip-0-meta" class="ac-meta muted" hidden></div>
+                    <ul id="tip-0-list" class="ac-list" hidden></ul>
+                  </div>
+                  <div class="ac-field" data-slot="1">
+                    <label for="tip-1">Tip 2 <span class="kurz" id="kurz-1"></span></label>
+                    <input id="tip-1" class="ac-input" type="text" autocomplete="off" spellcheck="false"
+                      placeholder="Začni písať meno celebrity…" />
+                    <div id="tip-1-meta" class="ac-meta muted" hidden></div>
+                    <ul id="tip-1-list" class="ac-list" hidden></ul>
+                  </div>
+                  <div class="ac-field" data-slot="2">
+                    <label for="tip-2">Tip 3 <span class="kurz" id="kurz-2"></span></label>
+                    <input id="tip-2" class="ac-input" type="text" autocomplete="off" spellcheck="false"
+                      placeholder="Začni písať meno celebrity…" />
+                    <div id="tip-2-meta" class="ac-meta muted" hidden></div>
+                    <ul id="tip-2-list" class="ac-list" hidden></ul>
+                  </div>
+                </div>
+                <p class="muted filter-note">
+                  Len žijúce osoby bez potvrdenej smrteľnej choroby
+                </p>
+              </div>
+
+              <div class="contest-col">
+                <h3 class="board-heading">Partia</h3>
+                <p class="muted board-lead">Cudzie mená celebrity uvidíš až po zamknutí vlastných tipov. Predtým len „zamknuté“.</p>
+                <div id="board" class="board"></div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="contest-acc" id="navrhy-section">
+          <summary class="contest-summary">
+            <span class="contest-summary-main">
+              <span class="contest-num">Komunita</span>
+              <span class="contest-title">Návrhy</span>
+            </span>
+          </summary>
+          <div class="contest-body">
+            <div class="navrhy-grid">
+              <div class="contest-col">
+                <h3 class="board-heading">Celkové zlepšenia</h3>
+                <form id="sug-overall-form" class="sug-form">
+                  <textarea id="sug-overall-text" rows="3" maxlength="1000" required></textarea>
+                  <button type="submit" class="btn btn-outline btn-sm" id="sug-overall-btn">Poslať návrh</button>
+                </form>
+                <div id="sug-overall-list" class="sug-list"></div>
+              </div>
+              <div class="contest-col">
+                <h3 class="board-heading">Nové súťaže</h3>
+                <form id="sug-contest-form" class="sug-form">
+                  <textarea id="sug-contest-text" rows="3" maxlength="1000" required></textarea>
+                  <button type="submit" class="btn btn-outline btn-sm" id="sug-contest-btn">Poslať návrh</button>
+                </form>
+                <div id="sug-contest-list" class="sug-list"></div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="contest-acc" id="admin-section" hidden>
+          <summary class="contest-summary">
+            <span class="contest-summary-main">
+              <span class="contest-num">Admin</span>
+              <span class="contest-title">Kredity &amp; kurzy</span>
+            </span>
+          </summary>
+          <div class="contest-body">
+            <div class="admin-odds">
+              <h3 class="board-heading">Kurzy tipov</h3>
+              <p class="muted board-lead">Kurz = násobok stávky pri výhre na daný tip. Zámok stojí stávku kreditov.</p>
+              <form id="admin-odds-form" class="admin-odds-form">
+                <label>Tip 1 <input id="odds-0" type="number" min="1.01" max="100" step="0.1" required /></label>
+                <label>Tip 2 <input id="odds-1" type="number" min="1.01" max="100" step="0.1" required /></label>
+                <label>Tip 3 <input id="odds-2" type="number" min="1.01" max="100" step="0.1" required /></label>
+                <label>Stávka pri zámku <input id="lock-stake" type="number" min="1" max="100" step="1" required /></label>
+                <button type="submit" class="btn btn-primary btn-sm">Uložiť kurzy</button>
+              </form>
+            </div>
+            <div class="admin-users-wrap">
+              <h3 class="board-heading">Kredity hráčov</h3>
+              <div id="admin-users" class="admin-users"></div>
+            </div>
+            <div class="admin-settle-wrap">
+              <h3 class="board-heading">Vyhodnotenie</h3>
+              <p id="admin-settle-mode" class="muted board-lead"></p>
+              <div class="admin-settle-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="admin-poll-btn">Spustiť Wikidata poll teraz</button>
+                <button type="button" class="btn btn-outline btn-sm" id="admin-test-mail-btn">Poslať testovací e-mail</button>
+              </div>
+              <form id="admin-settle-form" class="admin-settle-form">
+                <label>Manuálne uzavrieť (budúce súťaže / force)
+                  <select id="admin-settle-winner" required>
+                    <option value="">— vyber zamknutý tip —</option>
+                  </select>
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm">Uzavrieť súťaž</button>
+              </form>
+              <p id="admin-smtp-note" class="muted"></p>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div id="logout-wrap" class="logout-wrap" hidden>
+      <button type="button" class="btn btn-outline" id="logout-btn">Odhlásiť</button>
+    </div>
+
+    <p class="foot">
+      Hosting: HostCreators · Wikipedia / Wikidata · smtp.hostcreators.sk
+    </p>
+  </div>
+  <script src="/assets/app.js?v=16" defer></script>
+</body>
+</html>

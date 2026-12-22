@@ -18,6 +18,14 @@ function isPayHostname(host: string): boolean {
   return false;
 }
 
+function isTipyHostname(host: string): boolean {
+  // Production tipy.mudrc.sk is HostCreators — do not rewrite it on Vercel.
+  const h = host.split(":")[0].trim().toLowerCase();
+  if (h === "tipy.localhost" || h === "tipy.127.0.0.1") return true;
+  if (process.env.TIPY_FORCE_HOST === "1") return true;
+  return false;
+}
+
 function resolveRole(session: string | undefined): "owner" | "moderator" | null {
   if (!session) return null;
   if (session === ADMIN_PASSWORD) return "owner";
@@ -57,6 +65,25 @@ function moderatorPageAllowed(pathname: string): boolean {
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+
+  // Local Next prototype only (tipy.localhost / TIPY_FORCE_HOST).
+  // Production tipy.mudrc.sk is HostCreators PHP (hosting/tipy.mudrc.sk), not Vercel.
+  if (isTipyHostname(host)) {
+    const passThrough =
+      pathname.startsWith("/api/") ||
+      pathname.startsWith("/_next/") ||
+      pathname.startsWith("/tipy") ||
+      pathname === "/favicon.ico" ||
+      pathname === "/icon" ||
+      pathname === "/apple-icon" ||
+      pathname.startsWith("/opengraph-image");
+
+    if (!passThrough) {
+      const url = req.nextUrl.clone();
+      url.pathname = pathname === "/" ? "/tipy" : `/tipy${pathname}`;
+      return NextResponse.rewrite(url);
+    }
+  }
 
   // pay.mudrc.sk → serve /pay/* at site root (URLs stay clean on the subdomain)
   if (isPayHostname(host)) {

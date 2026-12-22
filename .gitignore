@@ -43,12 +43,17 @@ src/data/poll-votes.local.json
 src/data/poll-configs.local.json
 src/data/seat-plans.local.json
 src/data/pay-bookings.local.json
+src/data/tipy-store.local.json
 src/data/used-question-tags.local.json
 src/data/moderator-grants.local.json
 .upload-parts/
 hosting/media.mudrc.sk/media-config.php
 hosting/media.mudrc.sk/labels.data.php
 hosting/media.mudrc.sk/labels.lock
+hosting/tipy.mudrc.sk/tipy-config.php
+hosting/tipy.mudrc.sk/mail-config.php
+hosting/tipy.mudrc.sk/data/tipy-store.json.lock
+hosting/tipy.mudrc.sk/data/*.tmp.*
 
 .vercel
 .env*

@@ -1,0 +1,14 @@
+Options -Indexes
+
+# Block HTTP access to secrets/samples (PHP include via filesystem still works).
+<FilesMatch "^(tipy-config|mail-config)(\.sample)?\.php$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "\.(md)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Pretty optional — default files work as /api/*.php
+</IfModule>
