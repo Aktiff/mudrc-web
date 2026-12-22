@@ -159,7 +159,7 @@ export default async function AdminUdalostitPage() {
                     {(e.leagueTable ?? []).length} v lige · {visibleResultsCount(e.pastResults)} výsledkov
                   </span>
                 </div>
-                <Link href={`/admin/udalosti/${e.slug}`} aria-label={`Otvoriť ${e.venue}`} className="text-brand-muted-light hover:text-brand-orange">
+                <Link href={`/admin/udalosti/${e.slug}`} aria-label={`Otvoriť ${e.venue}`} className="text-brand-muted-light hover:text-brand-orange p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center">
                   <ChevronRight className="w-5 h-5 shrink-0" />
                 </Link>
               </div>

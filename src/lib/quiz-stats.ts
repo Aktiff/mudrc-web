@@ -9,7 +9,9 @@ import {
 import { quizTypeOrDefault } from "@/lib/quiz-type";
 import {
   deleteStoredQuiz,
+  enrichEventsWithQuizzes,
   readAllEventsRaw,
+  readAllStoredQuizzes,
   rebuildLeagueTableForEvent,
   recoverQuizTeamPlayers,
   updateEvents,
@@ -121,7 +123,9 @@ export async function listQuizStatistics(): Promise<{
   } catch (error) {
     console.error("quiz player recovery failed:", error);
   }
-  const { events } = await readAllEventsRaw();
+  const [{ events: loaded }, quizzes] = await Promise.all([readAllEventsRaw(), readAllStoredQuizzes()]);
+  // Same saved-quiz store the result detail page uses, so team counts match player counts.
+  const events = enrichEventsWithQuizzes(loaded, quizzes);
   const rows = events.flatMap((event) =>
     (event.pastResults ?? []).map((result) => quizStatFromResult(event, result))
   );

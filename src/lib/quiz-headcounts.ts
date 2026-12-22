@@ -26,6 +26,8 @@ export type QuizStatRow = {
   players: number;
   estimated: boolean;
   earned: number;
+  /** Teams on the latest saved quiz result (same source as players/earnings). */
+  teamCount: number;
   teams: QuizStatTeam[];
 };
 
@@ -51,7 +53,7 @@ function storedTeamPlayers(team: PastResultTeam): number {
 export function quizStatFromResult(event: QuizEvent, result: PastResult): QuizStatRow {
   const key = quizResultKey(result);
   const seed = `${event.slug}|${key}`;
-  const detailed = result.teams ?? [];
+  const detailed = (result.teams ?? []).filter((team) => team.teamName.trim());
   const hasStoredTeamPlayers = detailed.some((team) => storedTeamPlayers(team) > 0);
   const storedTotal =
     typeof result.playerCount === "number" && result.playerCount > 0 ? Math.round(result.playerCount) : 0;
@@ -90,6 +92,7 @@ export function quizStatFromResult(event: QuizEvent, result: PastResult): QuizSt
     players,
     estimated,
     earned: estimatedEntryRevenue(event.entryFee, players),
+    teamCount: detailed.length,
     teams,
   };
 }

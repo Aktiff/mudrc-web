@@ -109,7 +109,7 @@ export function PollAdminMultiDatePicker({ selected, onChange, onSave, saving = 
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="input w-full sm:w-auto min-w-[280px] pr-10 text-left cursor-pointer flex items-center gap-2"
+          className="input w-full sm:w-auto sm:min-w-[280px] pr-10 text-left cursor-pointer flex items-center gap-2"
         >
           <Calendar className="w-4 h-4 text-brand-muted shrink-0" />
           {selected.length > 0
