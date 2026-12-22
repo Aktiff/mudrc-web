@@ -416,7 +416,7 @@ export default function KontaktyPage() {
       </p>
       <div className="flex flex-wrap items-center gap-3 mb-8">
         <input
-          className="input text-sm max-w-xs"
+          className="input text-sm w-full sm:max-w-xs"
           placeholder="Hľadať mesto, podnik, tím alebo číslo..."
           value={filter}
           onChange={(e) => setFilter(e.target.value)}

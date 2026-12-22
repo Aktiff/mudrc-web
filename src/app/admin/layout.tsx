@@ -86,7 +86,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }`;
 
   return (
-    <div className="min-h-screen bg-brand-bg overflow-x-clip">
+    <div className="admin-shell min-h-screen bg-brand-bg overflow-x-clip">
       <aside className="hidden lg:flex w-56 bg-brand-card border-r border-brand-border flex-col fixed top-16 bottom-0 left-0 z-40">
         <div className="p-5 border-b border-brand-border">
           <Link href="/" className="font-display text-xl text-brand-text tracking-wider">
@@ -127,7 +127,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </aside>
 
-      <nav className="lg:hidden fixed top-16 inset-x-0 z-30 bg-brand-card/95 backdrop-blur border-b border-brand-border px-3 py-2 overflow-x-auto">
+      <nav className="lg:hidden fixed top-16 inset-x-0 z-30 bg-brand-card/95 backdrop-blur border-b border-brand-border px-3 py-2 overflow-x-auto overscroll-x-contain">
         <div className="flex items-center gap-1 min-w-max">
           {navItems.map((item) => {
             const active = item.isActive
@@ -152,7 +152,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </nav>
 
-      <main className={`box-border min-w-0 max-w-full overflow-x-clip mt-16 pt-14 lg:pt-8 px-5 sm:px-8 lg:px-10 lg:ml-56 lg:w-[calc(100%-14rem)] ${
+      <main className={`box-border min-w-0 max-w-full overflow-x-clip mt-16 pt-14 lg:pt-8 px-4 sm:px-8 lg:px-10 lg:ml-56 lg:w-[calc(100%-14rem)] ${
         pathname.startsWith("/admin/zasadacie/") && pathname !== "/admin/zasadacie"
           ? "py-4 lg:py-5 pb-10"
           : "py-6 lg:py-10 pb-12"

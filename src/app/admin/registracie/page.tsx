@@ -408,7 +408,7 @@ export default function RegistraciaPage() {
       {msg && <p className={`text-sm mb-4 ${msg.ok ? "text-green-600" : "text-red-500"}`}>{msg.text}</p>}
       <div className="flex flex-wrap items-center gap-3 mb-8">
         <input
-          className="input text-sm max-w-xs"
+          className="input text-sm w-full sm:max-w-xs"
           placeholder="Hľadať podnik..."
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -416,7 +416,7 @@ export default function RegistraciaPage() {
         <button
           type="button"
           onClick={() => load()}
-          className="text-sm font-semibold text-brand-orange-readable hover:underline"
+          className="text-sm font-semibold text-brand-orange-readable hover:underline min-h-[44px] px-2 py-2"
         >
           Obnoviť
         </button>

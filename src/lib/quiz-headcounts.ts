@@ -26,6 +26,8 @@ export type QuizStatRow = {
   players: number;
   estimated: boolean;
   earned: number;
+  /** Teams on the latest saved quiz result (same source as players/earnings). */
+  teamCount: number;
   teams: QuizStatTeam[];
 };
 
@@ -90,6 +92,7 @@ export function quizStatFromResult(event: QuizEvent, result: PastResult): QuizSt
     players,
     estimated,
     earned: estimatedEntryRevenue(event.entryFee, players),
+    teamCount: detailed.length,
     teams,
   };
 }

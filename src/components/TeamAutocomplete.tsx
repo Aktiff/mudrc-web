@@ -107,7 +107,7 @@ export function TeamAutocomplete({
   };
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative min-w-0 w-full" ref={ref}>
       <input
         ref={inputRef}
         id={id}

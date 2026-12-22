@@ -107,6 +107,30 @@ const baseEvent = (overrides: Partial<QuizEvent> = {}): QuizEvent => ({
   assert.equal(row.estimated, false);
   assert.equal(row.players, 7);
   assert.equal(row.earned, 28);
+  assert.equal(row.teamCount, 1);
+}
+
+// 3b. Team count follows teams on the saved result, not registrations.
+{
+  const event = baseEvent({
+    pastResults: [
+      {
+        id: "2026-11-20",
+        date: "20.11.2026",
+        winnerTeam: "A",
+        points: 40,
+        teams: [
+          { teamName: "A", rounds: [10], total: 40, ligaPoints: 5, players: 5 },
+          { teamName: "B", rounds: [8], total: 30, ligaPoints: 4, players: 3 },
+          { teamName: "C", rounds: [4], total: 12, ligaPoints: 3, players: 4 },
+        ],
+        playerCount: 12,
+      },
+    ],
+  });
+  const row = quizStatFromResult(event, event.pastResults[0]);
+  assert.equal(row.teamCount, 3);
+  assert.equal(row.players, 12);
 }
 
 // 4. Editing/overwriting a result: merge keeps newer player counts.

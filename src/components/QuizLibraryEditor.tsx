@@ -2025,7 +2025,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         <div className="flex flex-wrap gap-2 items-end">
           <div>
             <label className="label text-xs">Podnik (pravidlá)</label>
-            <select className="input text-sm py-2 min-w-[180px]" value={playEventSlug} onChange={(e) => setPlayEventSlug(e.target.value)}>
+            <select className="input text-sm py-2 w-full sm:min-w-[180px] sm:w-auto" value={playEventSlug} onChange={(e) => setPlayEventSlug(e.target.value)}>
               <option value="">Pri spustení vyberiem</option>
               {events.map((event) => (
                 <option key={event.slug} value={event.slug}>
@@ -2201,7 +2201,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
               dragQuestionId === question.id ? "opacity-60" : ""
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <button
                   type="button"
