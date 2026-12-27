@@ -7,7 +7,8 @@ import { useSearchParams } from "next/navigation";
 function QuizLibraryShowInner({ quizId }: { quizId: string }) {
   const searchParams = useSearchParams();
   const eventSlug = searchParams.get("event") ?? "";
-  return <QuizLibraryShow quizId={quizId} initialEventSlug={eventSlug} />;
+  const mobile = searchParams.get("mobil") === "1";
+  return <QuizLibraryShow quizId={quizId} initialEventSlug={eventSlug} mobile={mobile} />;
 }
 
 export default function QuizLibraryShowPageClient({ quizId }: { quizId: string }) {
