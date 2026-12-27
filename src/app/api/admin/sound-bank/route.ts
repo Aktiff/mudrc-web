@@ -34,11 +34,22 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as NewSoundBankItemInput;
+    const body = (await req.json()) as NewSoundBankItemInput & { ignoreQuizId?: string };
     if (!body.label?.trim() || !body.answer?.trim() || !body.audioUrl?.trim()) {
       return NextResponse.json({ error: "Vyplň popis, odpoveď a audio URL." }, { status: 400 });
     }
-    const clip = await addStoredSoundBankItem(body);
+    const ignoreQuizId = typeof body.ignoreQuizId === "string" ? body.ignoreQuizId : undefined;
+    const clip = await addStoredSoundBankItem(
+      {
+        label: body.label,
+        answer: body.answer,
+        audioUrl: body.audioUrl,
+        note: body.note,
+        questionBody: body.questionBody,
+        tags: body.tags,
+      },
+      ignoreQuizId
+    );
     const clips = await readStoredSoundBank();
     return NextResponse.json({ ok: true, clip, clips });
   } catch (error) {

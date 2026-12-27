@@ -448,12 +448,15 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         return;
       }
       try {
-        await addSoundBankItemAsync({
-          label: input.label,
-          answer: input.answer,
-          audioUrl: input.audioUrl,
-          note: input.hostNote,
-        });
+        await addSoundBankItemAsync(
+          {
+            label: input.label,
+            answer: input.answer,
+            audioUrl: input.audioUrl,
+            note: input.hostNote,
+          },
+          quizRef.current?.id
+        );
       } catch {
         /* duplicita */
       }
@@ -1228,14 +1231,17 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
           .catch(fail);
         return;
       }
-      void addSoundBankItemAsync({
-        label: question.mediaLabel?.trim() || question.body.trim(),
-        answer: question.answer.trim(),
-        audioUrl,
-        note: question.hostNote?.trim() || undefined,
-        questionBody: question.body.trim(),
-        tags: question.tags,
-      })
+      void addSoundBankItemAsync(
+        {
+          label: question.mediaLabel?.trim() || question.body.trim(),
+          answer: question.answer.trim(),
+          audioUrl,
+          note: question.hostNote?.trim() || undefined,
+          questionBody: question.body.trim(),
+          tags: question.tags,
+        },
+        quizRef.current?.id
+      )
         .then(() => {
           void refreshSoundBank();
           setMsg({ text: `Ukážka je v banke medzi ${where}. V tomto kvíze ostala.`, ok: true });
@@ -1618,14 +1624,17 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         return;
       }
       await keepIfAlreadyThere(() =>
-        addSoundBankItemAsync({
-          label: question.mediaLabel?.trim() || question.body.trim() || answer,
-          answer,
-          audioUrl,
-          note: question.hostNote?.trim() || undefined,
-          questionBody: question.body.trim() || undefined,
-          tags: question.tags,
-        })
+        addSoundBankItemAsync(
+          {
+            label: question.mediaLabel?.trim() || question.body.trim() || answer,
+            answer,
+            audioUrl,
+            note: question.hostNote?.trim() || undefined,
+            questionBody: question.body.trim() || undefined,
+            tags: question.tags,
+          },
+          quizRef.current?.id
+        )
       );
       await refreshSoundBank();
       return;
