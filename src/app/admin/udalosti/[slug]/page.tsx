@@ -28,6 +28,7 @@ import { DEFAULT_QUIZ_TYPE, normalizeQuizTypeLabel, quizTypeFromLibraryTitle, qu
 import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton";
 import AdminNotePanel from "@/components/admin/AdminNotePanel";
 import ModeratorGrantsPanel from "@/components/admin/ModeratorGrantsPanel";
+import QuizScoreRows from "@/components/admin/QuizScoreRows";
 import { futureQuizMatchesDate, groupRegistrationsByTerm, nearestUpcomingNight, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets, type RegistrationTermGroup } from "@/lib/future-quizzes";
 import { RuleListEditor } from "@/components/admin/RuleListEditor";
 import { normalizeQuizRules } from "@/lib/quiz-rules";
@@ -314,7 +315,6 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         return { ...t, scores };
       })
     );
-  const getTotal = (scores: number[]) => scores.reduce((a, b) => a + (Number(b) || 0), 0);
 
   const loadTeamsFromRegistrations = async () => {
     const res = await fetch(
@@ -1935,7 +1935,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       )}
 
       {tab === "pridat" && !isNew && (
-        <div className="bg-brand-card rounded-2xl border border-brand-border p-6">
+        <div className="bg-brand-card rounded-2xl border border-brand-border p-4 sm:p-6">
           <p className="text-brand-muted text-sm mb-4">
             Najprv načítaj tímy z registrácií, potom vyber kvíz. Bez vybraného kvízu sa výsledok neuloží.
           </p>
@@ -1962,110 +1962,14 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               />
             </div>
           </div>
-          <div className="md:hidden space-y-3 mb-6">
-            {quizTeams.map((team, i) => (
-              <div key={`m-${i}`} className="rounded-xl border border-brand-border p-3 space-y-2 min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="min-w-0 flex-1">
-                  <TeamAutocomplete
-                    className="input py-2.5 min-w-0"
-                    value={team.name}
-                    onChange={(v) => updateQuizTeam(i, "name", v)}
-                    suggestions={teamNameSuggestions}
-                    placeholder={`Tím ${i + 1}`}
-                  />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeQuizTeam(i)}
-                    className="text-brand-muted-light hover:text-red-400 transition-colors p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
-                    aria-label={`Zmazať tím ${i + 1}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {Array.from({ length: form.rounds || 4 }, (_, k) => (
-                    <label key={k} className="block min-w-0">
-                      <span className="label">K{k + 1}</span>
-                      <input
-                        className="input py-2.5 text-center"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={team.scores[k] ?? 0}
-                        onChange={(e) => updateQuizTeam(i, k, e.target.value)}
-                      />
-                    </label>
-                  ))}
-                  <div>
-                    <span className="label">Body</span>
-                    <div className="font-display text-2xl text-brand-orange py-1">{getTotal(team.scores)}</div>
-                  </div>
-                  <label className="block min-w-0">
-                    <span className="label">Hráči</span>
-                    <input
-                      className="input py-2.5 text-center"
-                      type="number"
-                      min="0"
-                      max="99"
-                      value={team.players || ""}
-                      placeholder="0"
-                      onChange={(e) => updateQuizTeam(i, "players", e.target.value)}
-                    />
-                  </label>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="hidden md:block admin-scroll-x mb-6">
-          <div className="min-w-[36rem]">
-          <div className="grid gap-3 mb-2 pr-9" style={{ gridTemplateColumns: `1fr repeat(${form.rounds || 4}, 5rem) 4.5rem 4.5rem` }}>
-            <span className="text-xs text-brand-muted uppercase tracking-wider font-medium">Tím</span>
-            {Array.from({ length: form.rounds || 4 }, (_, i) => (
-              <span key={i} className="text-xs text-brand-muted uppercase tracking-wider font-medium text-center">K{i + 1}</span>
-            ))}
-            <span className="text-xs text-brand-orange uppercase tracking-wider font-semibold text-center">Body</span>
-            <span className="text-xs text-brand-muted uppercase tracking-wider font-medium text-center">Hráči</span>
-          </div>
-          <div className="space-y-2 mb-6">
-            {quizTeams.map((team, i) => (
-              <div key={i} className="grid gap-3 items-center" style={{ gridTemplateColumns: `1fr repeat(${form.rounds || 4}, 5rem) 4.5rem 4.5rem 2rem` }}>
-                <TeamAutocomplete
-                  className="input py-2.5"
-                  value={team.name}
-                  onChange={(v) => updateQuizTeam(i, "name", v)}
-                  suggestions={teamNameSuggestions}
-                  placeholder={`Tím ${i + 1}`}
-                />
-                {Array.from({ length: form.rounds || 4 }, (_, k) => (
-                  <input
-                    key={k}
-                    className="input py-2.5 text-center"
-                    type="number" step="0.01" min="0"
-                    value={team.scores[k] ?? 0}
-                    onChange={(e) => updateQuizTeam(i, k, e.target.value)}
-                  />
-                ))}
-                <div className="text-center">
-                  <span className="font-display text-2xl text-brand-orange">{getTotal(team.scores)}</span>
-                </div>
-                <input
-                  className="input py-2.5 text-center"
-                  type="number"
-                  min="0"
-                  max="99"
-                  value={team.players || ""}
-                  placeholder="0"
-                  onChange={(e) => updateQuizTeam(i, "players", e.target.value)}
-                />
-                <button onClick={() => removeQuizTeam(i)} className="text-brand-muted-light hover:text-red-400 transition-colors flex justify-center p-2">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-          </div>
+          <div className="mb-6">
+            <QuizScoreRows
+              rows={quizTeams}
+              rounds={form.rounds || 4}
+              suggestions={teamNameSuggestions}
+              onChange={updateQuizTeam}
+              onRemove={removeQuizTeam}
+            />
           </div>
           {(() => {
             const quizPlayers = quizTeams.reduce((sum, team) => sum + (team.name.trim() ? team.players : 0), 0);
@@ -2559,7 +2463,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       )}
 
       {tab === "vysledky" && (
-        <div className="bg-brand-card rounded-2xl border border-brand-border p-6">
+        <div className="bg-brand-card rounded-2xl border border-brand-border p-4 sm:p-6">
           <div className="space-y-2 mb-4">
             {(() => {
               const moderatorKey = session?.username?.trim().toLowerCase() ?? "";
@@ -2661,7 +2565,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
             </span>
           )}
           {tab === "pridat" && !isNew ? (
-            <button onClick={submitQuiz} disabled={quizSubmitting} className="btn-primary text-sm py-2.5 px-6">
+            <button onClick={submitQuiz} disabled={quizSubmitting} className="btn-primary text-sm py-3 sm:py-2.5 px-6 w-full sm:w-auto justify-center">
               <Save className="w-4 h-4" />
               {quizSubmitting ? "Ukladám..." : "Uložiť kvíz"}
             </button>

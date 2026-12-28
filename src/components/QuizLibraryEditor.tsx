@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical, MonitorPlay, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical, MonitorPlay, Plus, RotateCcw, Save, Smartphone, Trash2, X } from "lucide-react";
 import OfflinePresentationDownloadButton from "@/components/OfflinePresentationDownloadButton";
 import type { QuizEvent } from "@/lib/data";
 import { playbackMediaSrc } from "@/lib/media-url";
@@ -89,6 +89,7 @@ import { optionLetter } from "@/lib/quiz-question-options";
 import TagSuggestInput from "@/components/TagSuggestInput";
 import { MathFieldAssist } from "@/components/MathEditorHint";
 import { formatTagsInput, parseTagsInput } from "@/lib/quiz-question-tags";
+import { quizPresentationHref } from "@/lib/quiz-result-library";
 import {
   clearQuizDraft,
   parseQuizPayload,
@@ -2060,11 +2061,18 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
             {exportingPdf ? "Pripravujem PDF…" : "PDF"}
           </button>
           <a
-            href={`/admin/hotove-kvizy/${quizId}/prehrat${playEventSlug ? `?event=${playEventSlug}` : ""}`}
+            href={quizPresentationHref(quizId, { eventSlug: playEventSlug })}
             className="btn-primary text-sm py-2.5 px-4 inline-flex items-center gap-2"
           >
             <MonitorPlay className="w-4 h-4" />
-            Spustiť
+            Prezentácia PC
+          </a>
+          <a
+            href={quizPresentationHref(quizId, { eventSlug: playEventSlug, device: "mobil" })}
+            className="btn-primary text-sm py-2.5 px-4 inline-flex items-center gap-2"
+          >
+            <Smartphone className="w-4 h-4" />
+            Prezentácia Mobil
           </a>
           <OfflinePresentationDownloadButton quizId={quizId} />
           <button type="button" onClick={restoreFromLocalBackup} className="btn-outline text-sm py-2.5 px-4">

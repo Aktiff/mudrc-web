@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Layers, MonitorPlay, Pencil, Play, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { BookOpen, Layers, MonitorPlay, Pencil, Plus, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import type { AdminRole } from "@/lib/admin-auth";
 import { questionCountLabel, type QuizLibraryItem, type QuizQuestionItem, type QuizUsage } from "@/lib/quiz-library";
 import { quizUsagePlaces } from "@/lib/quiz-library-usage";
+import { quizPresentationHref } from "@/lib/quiz-result-library";
 import { clearQuizDraft } from "@/lib/quiz-editor-draft";
 import QuizAnswerKey from "@/components/QuizAnswerKey";
 import OfflinePresentationDownloadButton from "@/components/OfflinePresentationDownloadButton";
@@ -278,7 +279,7 @@ export default function HotoveKvizyList({
                 <div className="min-w-0">
                   {isModerator ? (
                     <a
-                      href={`/admin/hotove-kvizy/${quiz.id}/prehrat`}
+                      href={quizPresentationHref(quiz.id)}
                       className="font-semibold text-brand-text hover:text-brand-orange-readable transition-colors"
                     >
                       {quiz.title}
@@ -356,17 +357,21 @@ export default function HotoveKvizyList({
                 >
                   {pdfQuizId === quiz.id ? "Pripravujem PDF…" : "PDF"}
                 </button>
-                <a
-                  href={`/admin/hotove-kvizy/${quiz.id}/prehrat`}
-                  className={`inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl transition-colors ${
-                    quiz.questions?.length
-                      ? "bg-brand-orange text-brand-btn-fg hover:opacity-90"
-                      : "bg-brand-surface text-brand-muted border border-brand-border pointer-events-none opacity-60"
-                  }`}
-                >
-                  <Play className="w-4 h-4" />
-                  Prehrať
-                </a>
+                {(["pc", "mobil"] as const).map((device) => (
+                  <a
+                    key={device}
+                    href={quizPresentationHref(quiz.id, { device })}
+                    aria-disabled={!quiz.questions?.length}
+                    className={`inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl transition-colors ${
+                      quiz.questions?.length
+                        ? "bg-brand-orange text-brand-btn-fg hover:opacity-90"
+                        : "bg-brand-surface text-brand-muted border border-brand-border pointer-events-none opacity-60"
+                    }`}
+                  >
+                    {device === "pc" ? <MonitorPlay className="w-4 h-4" /> : <Smartphone className="w-4 h-4" />}
+                    {device === "pc" ? "Prezentácia PC" : "Prezentácia Mobil"}
+                  </a>
+                ))}
                 {quiz.questions?.length ? (
                   <OfflinePresentationDownloadButton
                     quizId={quiz.id}

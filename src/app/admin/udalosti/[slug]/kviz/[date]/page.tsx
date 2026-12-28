@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronLeft, Trash2, Pencil, X, Plus, Save } from "lucide-react";
 import type { QuizEvent, PastResultTeam } from "@/lib/data";
 import { TeamAutocomplete } from "@/components/TeamAutocomplete";
+import QuizScoreRows, { type QuizScoreRow } from "@/components/admin/QuizScoreRows";
 import { AdminDatePicker } from "@/components/AdminDatePicker";
 import LibraryQuizPicker from "@/components/LibraryQuizPicker";
 import { CANVAS_LIBRARY_QUIZ_ID, isCanvasLibraryQuiz } from "@/lib/quiz-result-library";
@@ -20,7 +21,7 @@ type ResultDetail = {
   savedAt?: string;
 };
 
-type EditRow = { name: string; scores: number[]; players: number };
+type EditRow = QuizScoreRow;
 
 function GuestFromTeam({
   host,
@@ -72,9 +73,9 @@ function GuestFromTeam({
           </button>
         </div>
       ))}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <TeamAutocomplete
-          className="input text-xs py-1.5 w-44"
+          className="input text-xs py-1.5 w-full max-w-44"
           value={draft}
           onChange={setDraft}
           suggestions={suggestions.filter(
@@ -91,7 +92,7 @@ function GuestFromTeam({
             void add();
           }}
           disabled={saving || !draft.trim()}
-          className="text-xs font-semibold text-brand-orange-readable hover:underline disabled:opacity-40"
+          className="text-xs font-semibold text-brand-orange-readable hover:underline disabled:opacity-40 py-1.5"
         >
           Pridať
         </button>
@@ -218,8 +219,6 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
     );
     setEditing(true);
   };
-
-  const getTotal = (scores: number[]) => scores.reduce((a, b) => a + (Number(b) || 0), 0);
 
   const updateRow = (i: number, field: "name" | "players" | number, val: string | number) =>
     setEditTeams((rows) => rows.map((r, idx) => {
@@ -366,69 +365,21 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
             <label className="label">Dátum</label>
             <div className="max-w-xs"><AdminDatePicker value={editDate} onChange={setEditDate} /></div>
           </div>
-          <div className="admin-scroll-x mb-4">
-            <table className="w-full min-w-[32rem] text-sm">
-              <thead>
-                <tr className="text-xs text-brand-muted uppercase tracking-wider border-b border-brand-border">
-                  <th className="text-left pb-2 pr-3 font-medium">Tím</th>
-                  {Array.from({ length: rounds }, (_, i) => (
-                    <th key={i} className="text-center pb-2 px-2 font-medium w-16">K{i + 1}</th>
-                  ))}
-                  <th className="text-center pb-2 px-2 font-medium w-20 text-brand-orange">Celkovo</th>
-                  <th className="text-center pb-2 px-2 font-medium w-16">Hráči</th>
-                  <th className="w-6" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-brand-border">
-                {editTeams.map((team, i) => (
-                  <tr key={i}>
-                    <td className="py-2 pr-3">
-                      <TeamAutocomplete
-                        className="input text-sm py-1.5"
-                        value={team.name}
-                        onChange={(v) => updateRow(i, "name", v)}
-                        suggestions={knownTeams}
-                        placeholder={`Tim ${i + 1}`}
-                      />
-                    </td>
-                    {Array.from({ length: rounds }, (_, k) => (
-                      <td key={k} className="py-2 px-2">
-                        <input
-                          className="input text-sm py-1.5 text-center w-16"
-                          type="number" step="0.01" min="0"
-                          value={team.scores[k] ?? 0}
-                          onChange={(e) => updateRow(i, k, e.target.value)}
-                        />
-                      </td>
-                    ))}
-                    <td className="py-2 px-2 text-center">
-                      <span className="font-display text-xl text-brand-orange">{getTotal(team.scores)}</span>
-                    </td>
-                    <td className="py-2 px-2">
-                      <input
-                        className="input text-sm py-1.5 text-center w-16"
-                        type="number"
-                        min="0"
-                        max="99"
-                        value={team.players || ""}
-                        onChange={(e) => updateRow(i, "players", e.target.value)}
-                      />
-                    </td>
-                    <td className="py-2 pl-1">
-                      <button onClick={() => removeRow(i)} className="text-brand-muted-light hover:text-red-400 transition-colors">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mb-4">
+            <QuizScoreRows
+              rows={editTeams}
+              rounds={rounds}
+              suggestions={knownTeams}
+              onChange={updateRow}
+              onRemove={removeRow}
+              playersPlaceholder=""
+            />
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={addRow} className="btn-outline text-sm py-2 px-4">
+            <button onClick={addRow} className="btn-outline text-sm py-2.5 sm:py-2 px-4">
               <Plus className="w-4 h-4" /> Tím
             </button>
-            <button onClick={saveEdit} disabled={saving} className="btn-primary text-sm py-2 px-5">
+            <button onClick={saveEdit} disabled={saving} className="btn-primary text-sm py-2.5 sm:py-2 px-5 flex-1 sm:flex-none justify-center">
               <Save className="w-4 h-4" />
               {saving ? "Ukladám..." : "Uložiť zmeny"}
             </button>
@@ -465,7 +416,7 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
       )}
 
       <div className="bg-brand-card rounded-2xl border border-brand-border overflow-hidden">
-        <div className="px-6 py-4 border-b border-brand-border bg-brand-surface">
+        <div className="px-4 sm:px-6 py-4 border-b border-brand-border bg-brand-surface">
           <p className="text-sm text-brand-muted">
             Víťaz: <span className="font-semibold text-brand-orange">{result.winnerTeam}</span>
             {" · "}{result.teams.length} tímov
@@ -481,19 +432,19 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
         <table className="w-full min-w-[20rem]">
           <thead>
             <tr className="border-b border-brand-border">
-              <th className="text-left px-6 py-3 text-xs text-brand-muted uppercase tracking-wider font-medium w-10">#</th>
+              <th className="text-left pl-4 pr-1 sm:px-6 py-3 text-xs text-brand-muted uppercase tracking-wider font-medium w-10">#</th>
               <th className="text-left px-2 py-3 text-xs text-brand-muted uppercase tracking-wider font-medium">Tím</th>
-              <th className="text-right px-6 py-3 text-xs text-brand-muted uppercase tracking-wider font-medium">Body</th>
-              <th className="text-right px-6 py-3 text-xs text-brand-orange uppercase tracking-wider font-semibold">Liga +</th>
+              <th className="text-right px-2 sm:px-6 py-3 text-xs text-brand-muted uppercase tracking-wider font-medium">Body</th>
+              <th className="text-right pl-2 pr-4 sm:px-6 py-3 text-xs text-brand-orange uppercase tracking-wider font-semibold whitespace-nowrap">Liga +</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-brand-border">
             {sorted.map((team, i) => (
               <tr key={i} className={`${i === 0 ? "bg-brand-tint/30" : "hover:bg-brand-hover/50"}`}>
-                <td className="px-6 py-3.5">
+                <td className="pl-4 pr-1 sm:px-6 py-3.5 align-top">
                   <span className={`text-sm font-medium ${i === 0 ? "text-brand-orange font-bold" : "text-brand-muted"}`}>{i + 1}</span>
                 </td>
-                <td className="px-2 py-3.5">
+                <td className="px-2 py-3.5 min-w-0">
                   <span className={`font-semibold text-sm ${i === 0 ? "text-brand-orange" : "text-brand-text"}`}>{team.teamName}</span>
                   {canEditScores && (
                     <GuestFromTeam
@@ -504,10 +455,10 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
                     />
                   )}
                 </td>
-                <td className="px-6 py-3.5 text-right">
+                <td className="px-2 sm:px-6 py-3.5 text-right align-top">
                   <span className={`font-display text-xl ${i === 0 ? "text-brand-orange" : "text-brand-text"}`}>{fmtNum(team.total)}</span>
                 </td>
-                <td className="px-6 py-3.5 text-right">
+                <td className="pl-2 pr-4 sm:px-6 py-3.5 text-right align-top">
                   <span className={`text-sm font-bold ${team.ligaPoints > 0 ? "text-brand-orange" : "text-brand-muted-light"}`}>
                     +{fmtNum(team.ligaPoints)}
                   </span>

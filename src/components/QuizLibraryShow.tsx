@@ -70,6 +70,8 @@ import OfflinePresentationDownloadButton from "@/components/OfflinePresentationD
 type Props = {
   quizId: string;
   initialEventSlug?: string;
+  /** Prezentácia Mobil: ťuk vľavo = späť, vpravo = ďalej, dvojťuk preskočí 90s odovzdanie. */
+  mobile?: boolean;
 };
 
 function SlideBackdrop() {
@@ -262,6 +264,25 @@ const SLIDE_SAFE_AREA_CLASS =
 /** 90s odovzdanie po prvom tíme; dvojklik môže preskočiť až po krátkej dobe (nie pri štarte). */
 const HAND_IN_MS = 90_000;
 const HAND_IN_SKIP_MIN_ELAPSED_MS = 400;
+/** Mobil: druhé ťuknutie do tohto času a vzdialenosti je dvojťuk. */
+const DOUBLE_TAP_MS = 350;
+const DOUBLE_TAP_SLOP_PX = 60;
+/** Mobil: slide sa vykreslí ako 720p plátno a zmenší sa na displej, aby texty nepretiekli. */
+const MOBILE_STAGE = { width: 1280, height: 720 } as const;
+
+function mobileStageFit() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  return {
+    scale: Math.min(width / MOBILE_STAGE.width, height / MOBILE_STAGE.height),
+    portrait: height > width,
+  };
+}
+
+function isInteractiveTapTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return !!target.closest("audio, video, button, input, select, textarea, a, label, [data-zoom-pan-block]");
+}
 
 function PresentationImage({
   src,
@@ -815,7 +836,7 @@ function PresentationView({
   return null;
 }
 
-export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props) {
+export default function QuizLibraryShow({ quizId, initialEventSlug = "", mobile = false }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const presentationAudioRef = useRef<HTMLMediaElement | null>(null);
   const [quiz, setQuiz] = useState<QuizLibraryItem | null>(null);
@@ -838,6 +859,21 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
   const gongPlayedRef = useRef(false);
   const [handIn, setHandIn] = useState<{ index: number; endsAt: number } | null>(null);
   const [handInLeft, setHandInLeft] = useState<number | null>(null);
+  const lastTapRef = useRef<{ at: number; x: number; y: number } | null>(null);
+  const pendingPrevTapRef = useRef<number | null>(null);
+  const [mobileFit, setMobileFit] = useState<{ scale: number; portrait: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!mobile) return;
+    const update = () => setMobileFit(mobileStageFit());
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
+    };
+  }, [mobile]);
   useEffect(() => {
     let cancelled = false;
     const signal = AbortSignal.timeout(20000);
@@ -1095,6 +1131,53 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
     [skipHandInTimer]
   );
 
+  const clearPendingPrevTap = useCallback(() => {
+    if (pendingPrevTapRef.current == null) return;
+    window.clearTimeout(pendingPrevTapRef.current);
+    pendingPrevTapRef.current = null;
+  }, []);
+
+  useEffect(() => clearPendingPrevTap, [clearPendingPrevTap]);
+
+  const handleMobileTap = useCallback(
+    (e: MouseEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || isInteractiveTapTarget(e.target)) return;
+      const now = Date.now();
+      const last = lastTapRef.current;
+      const handInHere = handInRef.current?.index === index;
+      // Dvojťuk sa rieši len pri odovzdaní, inak by rýchle ťukanie dopredu zhltlo každý druhý slide.
+      if (
+        handInHere &&
+        last &&
+        now - last.at <= DOUBLE_TAP_MS &&
+        Math.hypot(e.clientX - last.x, e.clientY - last.y) <= DOUBLE_TAP_SLOP_PX
+      ) {
+        lastTapRef.current = null;
+        clearPendingPrevTap();
+        skipHandInTimer();
+        return;
+      }
+      lastTapRef.current = { at: now, x: e.clientX, y: e.clientY };
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (e.clientX >= rect.left + rect.width / 2) {
+        advanceOrStartHandIn();
+        return;
+      }
+      const countingDown = handInHere && now < (handInRef.current?.endsAt ?? 0);
+      if (countingDown) {
+        // Počas odpočtu počkaj, či nepríde druhé ťuknutie (preskočenie), až potom choď späť.
+        clearPendingPrevTap();
+        pendingPrevTapRef.current = window.setTimeout(() => {
+          pendingPrevTapRef.current = null;
+          goPrev();
+        }, DOUBLE_TAP_MS);
+        return;
+      }
+      goPrev();
+    },
+    [advanceOrStartHandIn, clearPendingPrevTap, goPrev, index, skipHandInTimer]
+  );
+
   const togglePresentationAudio = useCallback(() => {
     const audio = presentationAudioRef.current;
     if (!audio) return;
@@ -1250,11 +1333,12 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
                 ))}
               </select>
               <p className="text-xs text-white/45">
-                Bežný termín podniku je prvý. Ďalšie riadky sú špeciálne večery. Formát obrazovky je až v poli pod tým.
+                Bežný termín podniku je prvý. Ďalšie riadky sú špeciálne večery.
+                {mobile ? "" : " Formát obrazovky je až v poli pod tým."}
               </p>
             </div>
           )}
-          <div className="space-y-2">
+          <div className={mobile ? "hidden" : "space-y-2"}>
             <span className="text-sm text-white/70">Formát obrazovky</span>
             <select
               className="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-white"
@@ -1272,6 +1356,13 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
               zmestí do rámca.
             </p>
           </div>
+          {mobile && (
+            <div className="rounded-xl border border-[#f0c800]/30 bg-[#f0c800]/10 px-4 py-3 text-sm text-white/80 space-y-1">
+              <p className="font-semibold text-[#f0c800]">Prezentácia Mobil</p>
+              <p>Ťukni na pravú polovicu = ďalej, na ľavú = späť.</p>
+              <p>Dvojťuk počas 90 s odovzdania ho preskočí.</p>
+            </div>
+          )}
           <button
             type="button"
             onClick={openNextQuizModal}
@@ -1405,19 +1496,39 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
   const stageStyle = presentationStageBoxStyle(aspectMode);
   const slideKey = `${index}-${slide?.type ?? "none"}`;
   const questionAutoFit = shouldAutoFitQuestionSlide(aspectMode, slide?.type);
-  const badgeTimer = presentationBadgeTimerSizes(PRESENTATION_FEATURES.badgeTimerSizeMultiplier);
+  const baseBadgeTimer = presentationBadgeTimerSizes(PRESENTATION_FEATURES.badgeTimerSizeMultiplier);
+  // Breakpointy sa riadia šírkou telefónu, nie 720p plátna — na mobile použi veľkosti z PC.
+  const badgeTimer = mobile
+    ? { ...baseBadgeTimer, boxClass: "size-28", timerClass: "min-w-28 h-28", textClass: "text-7xl" }
+    : baseBadgeTimer;
 
   const zoomedOut = slideView.scale < 0.999;
-  const stageFrameStyle: CSSProperties = {
-    ...stageStyle,
-    transformOrigin: "center center",
-    transform: zoomedOut
-      ? `translate(${slideView.x}px, ${slideView.y}px) scale(${slideView.scale})`
-      : undefined,
-  };
+  const zoomTransform = zoomedOut
+    ? `translate(${slideView.x}px, ${slideView.y}px) scale(${slideView.scale})`
+    : "";
+  const stageFrameStyle: CSSProperties = mobile
+    ? {
+        width: MOBILE_STAGE.width,
+        height: MOBILE_STAGE.height,
+        flexShrink: 0,
+        transformOrigin: "center center",
+        transform: `scale(${mobileFit?.scale ?? 1}) ${zoomTransform}`.trim(),
+      }
+    : {
+        ...stageStyle,
+        transformOrigin: "center center",
+        transform: zoomTransform || undefined,
+      };
 
   return (
-    <div ref={rootRef} className="fixed inset-0 z-[9999] bg-[#030303] flex items-center justify-center overflow-hidden">
+    <div
+      ref={rootRef}
+      className={`fixed inset-0 z-[9999] bg-[#030303] flex items-center justify-center overflow-hidden ${
+        mobile ? "touch-manipulation select-none [-webkit-tap-highlight-color:transparent]" : ""
+      }`}
+      onClick={mobile ? handleMobileTap : undefined}
+      data-presentation-mode={mobile ? "mobil" : "pc"}
+    >
       <div
         className={`relative text-white flex flex-col select-none shadow-[0_0_0_1px_rgba(255,255,255,0.06)] ${
           zoomedOut ? "presentation-zoom-out overflow-visible" : "overflow-hidden"
@@ -1425,7 +1536,8 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
         style={stageFrameStyle}
         onContextMenu={(e) => {
           e.preventDefault();
-          goPrev();
+          // Na mobile je kontextové menu dlhé podržanie prsta, nie zámerný krok späť.
+          if (!mobile) goPrev();
         }}
         role="presentation"
       >
@@ -1468,7 +1580,9 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
           <div
             className={`${
               handInShown != null
-                ? "min-w-[7.5rem] sm:min-w-[9.5rem] h-[4.75rem] sm:h-24 md:h-28 px-4"
+                ? mobile
+                  ? "min-w-[9.5rem] h-28 px-4"
+                  : "min-w-[7.5rem] sm:min-w-[9.5rem] h-[4.75rem] sm:h-24 md:h-28 px-4"
                 : badgeTimer.timerClass
             } rounded-2xl backdrop-blur-sm shadow-[0_10px_40px_rgba(0,0,0,0.6)] flex items-center justify-center ${
               handInShown != null
@@ -1482,7 +1596,7 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
             <span
               className={`font-mono font-bold tabular-nums leading-none ${
                 handInShown != null
-                  ? `text-5xl sm:text-6xl md:text-7xl ${handInShown <= 10 ? "text-red-200" : "text-white"}`
+                  ? `${mobile ? "text-7xl" : "text-5xl sm:text-6xl md:text-7xl"} ${handInShown <= 10 ? "text-red-200" : "text-white"}`
                   : `${badgeTimer.textClass} text-white`
               }`}
             >
@@ -1504,8 +1618,8 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
         volumeBoost={presentationHasSound}
         className="relative z-[2] flex-1 flex min-h-0 w-full"
         innerClassName="min-h-0"
-        onBackgroundClick={handleStageClick}
-        onBackgroundDoubleClick={handleStageDoubleClick}
+        onBackgroundClick={mobile ? undefined : handleStageClick}
+        onBackgroundDoubleClick={mobile ? undefined : handleStageDoubleClick}
         onMiddleClick={handleStageAuxClick}
         onViewChange={onSlideView}
       >
@@ -1546,6 +1660,11 @@ export default function QuizLibraryShow({ quizId, initialEventSlug = "" }: Props
         </div>
       )}
       </div>
+      {mobile && mobileFit?.portrait && (
+        <p className="pointer-events-none absolute inset-x-0 bottom-6 px-6 text-center text-sm text-white/45">
+          Pre väčší obraz otoč telefón na šírku.
+        </p>
+      )}
     </div>
   );
 }

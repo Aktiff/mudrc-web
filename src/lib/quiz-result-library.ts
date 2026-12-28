@@ -10,15 +10,29 @@ export function isAssignedLibraryQuiz(libraryQuizId?: string | null): boolean {
   return Boolean(libraryQuizId?.trim() && !isCanvasLibraryQuiz(libraryQuizId));
 }
 
+/** „pc“ = projektor (klik / klávesnica), „mobil“ = moderátor ťuká na telefóne. */
+export type PresentationDevice = "pc" | "mobil";
+
+export function quizPresentationHref(
+  quizId: string,
+  options: { eventSlug?: string | null; device?: PresentationDevice } = {}
+): string {
+  const base = `/admin/hotove-kvizy/${encodeURIComponent(quizId.trim())}/prehrat`;
+  const params = new URLSearchParams();
+  const slug = options.eventSlug?.trim();
+  if (slug) params.set("event", slug);
+  if (options.device === "mobil") params.set("mobil", "1");
+  const query = params.toString();
+  return query ? `${base}?${query}` : base;
+}
+
 export function libraryQuizPresentationUrl(
   libraryQuizId?: string | null,
-  eventSlug?: string | null
+  eventSlug?: string | null,
+  device: PresentationDevice = "pc"
 ): string | null {
   if (!isAssignedLibraryQuiz(libraryQuizId)) return null;
-  const quizId = libraryQuizId!.trim();
-  const base = `/admin/hotove-kvizy/${encodeURIComponent(quizId)}/prehrat`;
-  const slug = eventSlug?.trim();
-  return slug ? `${base}?event=${encodeURIComponent(slug)}` : base;
+  return quizPresentationHref(libraryQuizId!, { eventSlug, device });
 }
 
 export function normalizeResultLibraryQuizId(libraryQuizId?: string | null): string | undefined {

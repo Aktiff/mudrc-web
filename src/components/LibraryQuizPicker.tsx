@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, MonitorPlay, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useAdminSession } from "@/hooks/useAdminSession";
 import { quizLibraryListRequestUrl, type LibraryQuizListItem } from "@/lib/quiz-library-client";
@@ -101,10 +101,9 @@ export default function LibraryQuizPicker({
   const hasTeams = activeTeams.length > 0;
   const usable = options.filter((option) => !hasTeams || option.isSafe);
   const blocked = hasTeams ? options.filter((option) => !option.isSafe) : [];
-  const presentationUrl =
-    !loading && selected && hasTeams && selected.isSafe
-      ? libraryQuizPresentationUrl(selected.id, eventSlug)
-      : null;
+  const canPresent = !loading && selected && hasTeams && selected.isSafe;
+  const presentationUrl = canPresent ? libraryQuizPresentationUrl(selected.id, eventSlug) : null;
+  const mobilePresentationUrl = canPresent ? libraryQuizPresentationUrl(selected.id, eventSlug, "mobil") : null;
 
   useEffect(() => {
     if (!open) return;
@@ -252,16 +251,27 @@ export default function LibraryQuizPicker({
         </div>
       )}
 
-      {presentationUrl && (
-        <div>
+      {presentationUrl && mobilePresentationUrl && (
+        <div className="flex flex-wrap gap-2">
           <a
             href={presentationUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary text-sm py-2 px-4"
+            className="btn-primary text-sm py-2.5 px-4"
+            title="Otvorí projekciu v novom okne (klik a klávesnica)"
           >
-            <ExternalLink className="w-4 h-4" />
-            Pustiť v novom okne
+            <MonitorPlay className="w-4 h-4" />
+            Prezentácia PC
+          </a>
+          <a
+            href={mobilePresentationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary text-sm py-2.5 px-4"
+            title="Ovládanie ťukaním: ľavá polovica späť, pravá ďalej, dvojťuk preskočí odovzdávanie"
+          >
+            <Smartphone className="w-4 h-4" />
+            Prezentácia Mobil
           </a>
         </div>
       )}
