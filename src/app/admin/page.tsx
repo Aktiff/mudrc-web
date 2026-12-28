@@ -46,7 +46,7 @@ export default async function AdminDashboard() {
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       <h1 className="font-display text-4xl text-brand-text tracking-wide mb-1">Prehľad</h1>
       <p className="text-brand-muted text-sm mb-8">
         {isModerator
@@ -85,10 +85,10 @@ export default async function AdminDashboard() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <h2 className="font-display text-2xl text-brand-text tracking-wide">Udalosti</h2>
         {!isModerator && (
-          <Link href="/admin/udalosti/nova" className="btn-primary text-sm py-2.5 px-5">
+          <Link href="/admin/udalosti/nova" className="btn-primary text-sm py-2.5 px-5 self-start">
             <Plus className="w-4 h-4" /> Nová udalosť
           </Link>
         )}
@@ -102,14 +102,14 @@ export default async function AdminDashboard() {
             key={e.slug}
             className="bg-brand-card rounded-2xl border border-brand-border px-6 py-5"
           >
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
               <Link href={`/admin/udalosti/${e.slug}`} className="flex items-center gap-4 min-w-0 hover:text-brand-orange-readable">
                 <div className="w-10 h-10 rounded-xl bg-brand-tint flex items-center justify-center shrink-0">
                   <Calendar className="w-5 h-5 text-brand-orange" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-brand-text">{venueQuizLabel(e.venue, e.quizType)}</span>
+                    <span className="font-semibold text-brand-text break-words">{venueQuizLabel(e.venue, e.quizType)}</span>
                     {!e.active && (
                       <span className="flex items-center gap-1 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300 px-2 py-0.5 rounded-full">
                         <PauseCircle className="w-3 h-3" /> Kvíz vypnutý
@@ -126,7 +126,7 @@ export default async function AdminDashboard() {
                   </div>
                 </div>
               </Link>
-              <div className="text-sm text-brand-muted shrink-0 text-right">
+              <div className="text-sm text-brand-muted sm:shrink-0 sm:text-right pl-14 sm:pl-0">
                 {next.date ? (
                   <>
                     <div>

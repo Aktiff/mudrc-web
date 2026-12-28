@@ -81,7 +81,7 @@ export function DatePicker({ value, onChange, placeholder }: { value: string; on
         <Calendar className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
       </div>
       {open && (
-        <div className="absolute z-50 top-full mt-1 left-0 bg-white border border-stone-200 rounded-2xl shadow-xl p-4 w-72">
+        <div className="absolute z-50 top-full mt-1 left-0 bg-white border border-stone-200 rounded-2xl shadow-xl p-4 w-[min(18rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]">
           <div className="flex items-center justify-between mb-3">
             <button onClick={prevMonth} className="p-1 rounded-lg hover:bg-stone-100 transition-colors">
               <ChevronLeft className="w-4 h-4 text-stone-500" />

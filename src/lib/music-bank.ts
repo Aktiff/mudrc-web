@@ -43,23 +43,62 @@ export function musicTrackKey(artist: string, title: string): string {
   return `${normalizeMusicTrackPart(artist)}|${normalizeMusicTrackPart(title)}`;
 }
 
-/** „Korn - Freak On a Leash“ v popise rozdelí na interpreta a skladbu. */
-/** Odpoveď „Interpret - Názov piesne“. Inak to nie je hudobná ukážka. */
-export function artistTitleFromAnswer(answer: string): { artist: string; title: string } | null {
-  const match = answer.trim().match(/^(.+?)\s+[—–-]\s+(.+)$/);
-  const artist = match?.[1]?.trim() ?? "";
-  const title = match?.[2]?.trim() ?? "";
+/**
+ * „Interpret - Skladba“: pomlčka s medzerami (aj ‐ ‑ ‒ – — ― − z Wordu či macOS),
+ * pomlčka – alebo — aj bez medzier. Spojovník bez medzier nedelí („Jay-Z“, „Ne-Yo“).
+ */
+const ARTIST_TITLE_PATTERN =
+  /^(.+?)(?:\s+[-\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]\s+|\s*[\u2013\u2014]\s*)(.+)$/;
+
+function normalizeArtistTitlePart(value: string): string {
+  return value.normalize("NFC").trim().replace(/\s+/g, " ");
+}
+
+/** „Édith Piaf - La Vie en rose“ alebo „Eminem, Dido – Stan“ rozdelí na interpreta a skladbu. */
+export function parseArtistTitle(text: string): { artist: string; title: string } | null {
+  const match = text.normalize("NFC").trim().match(ARTIST_TITLE_PATTERN);
+  const artist = normalizeArtistTitlePart(match?.[1] ?? "");
+  const title = normalizeArtistTitlePart(match?.[2] ?? "");
   if (!artist || !title) return null;
   return { artist, title };
 }
 
-export function splitClipIntoArtistTitle(label: string, answer: string): { artist: string; title: string } {
-  const raw = label.trim();
-  const match = raw.match(/^(.+?)\s+[—–-]\s+(.+)$/);
-  if (match?.[1] && match?.[2]) {
-    return { artist: match[1].trim(), title: match[2].trim() };
+function sameSongText(a: string, b: string): boolean {
+  const key = (value: string) => normalizeArtistTitlePart(value).toLocaleLowerCase("sk");
+  return key(a) === key(b);
+}
+
+/**
+ * Audio ukážka je pieseň, ak má interpreta a skladbu, odpoveď „Interpret - Skladba“,
+ * alebo popis „Interpret - Skladba“ a odpoveď je názov skladby či celý popis.
+ * „Trump — prejav“ s odpoveďou „Trump“ ostáva iná ukážka.
+ */
+export function songFromAudioSample(input: {
+  answer?: string;
+  label?: string;
+  musicArtist?: string;
+  musicTitle?: string;
+}): { artist: string; title: string } | null {
+  const artist = normalizeArtistTitlePart(input.musicArtist ?? "");
+  const title = normalizeArtistTitlePart(input.musicTitle ?? "");
+  if (artist && title) return { artist, title };
+
+  const answer = input.answer?.trim() ?? "";
+  const fromAnswer = parseArtistTitle(answer);
+  if (fromAnswer) return fromAnswer;
+
+  const label = input.label?.trim() ?? "";
+  const fromLabel = parseArtistTitle(label);
+  if (fromLabel && answer && (sameSongText(answer, fromLabel.title) || sameSongText(answer, label))) {
+    return fromLabel;
   }
-  return { artist: raw, title: answer.trim() };
+  return null;
+}
+
+export function splitClipIntoArtistTitle(label: string, answer: string): { artist: string; title: string } {
+  const parsed = parseArtistTitle(label);
+  if (parsed) return parsed;
+  return { artist: label.trim(), title: answer.trim() };
 }
 
 export function formatMusicTrackLabel(artist: string, title: string): string {
@@ -172,7 +211,7 @@ export function parseMusicHostNote(note: string): {
   return { artist, title, tags, userNote: userNote || undefined };
 }
 
-/** Skladba z hudobnej banky sa vracia medzi piesne, nie medzi iné ukážky. */
+/** Pieseň sa vracia medzi hudobné ukážky, nie medzi iné ukážky — aj keď prišla z iných ukážok. */
 export function musicBankInputFromReturnedAudio(input: {
   bankQuestionId?: string;
   label?: string;
@@ -186,10 +225,11 @@ export function musicBankInputFromReturnedAudio(input: {
   if (!audioUrl) return null;
   const fromMusicBank = isMusicBankId(input.bankQuestionId ?? "");
   const parsedNote = parseMusicHostNote(input.hostNote ?? "");
-  if (!fromMusicBank && !parsedNote) return null;
+  const namedSong = songFromAudioSample({ answer: input.answer, label: input.label });
+  if (!fromMusicBank && !parsedNote && !namedSong) return null;
 
   const label = input.label?.trim() || input.answer?.trim() || "";
-  const split = splitClipIntoArtistTitle(label, input.answer?.trim() || label);
+  const split = namedSong ?? splitClipIntoArtistTitle(label, input.answer?.trim() || label);
   const artist = parsedNote?.artist || split.artist;
   const title = parsedNote?.title || split.title;
   if (!artist || !title) return null;
@@ -245,11 +285,10 @@ export function musicIdentityFromQuestionFields(input: {
   let title = input.musicTitle?.trim() ?? "";
 
   if (!artist || !title) {
-    const answer = input.answer?.trim() ?? "";
-    const match = answer.match(/^(.+?)\s+[—–-]\s+(.+)$/);
-    if (match) {
-      if (!artist) artist = match[1].trim();
-      if (!title) title = match[2].trim();
+    const parsed = parseArtistTitle(input.answer ?? "");
+    if (parsed) {
+      if (!artist) artist = parsed.artist;
+      if (!title) title = parsed.title;
     }
   }
 
@@ -262,11 +301,11 @@ export function parseMusicTrackFromFileName(fileName: string): { artist: string;
   const base = fileName.replace(AUDIO_EXT, "").trim();
   if (!base) return null;
 
-  const match = base.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-  if (!match) return null;
+  const parsed = parseArtistTitle(base);
+  if (!parsed) return null;
 
-  const artist = humanizeMusicNamePart(match[1]);
-  const title = humanizeMusicNamePart(match[2]);
+  const artist = humanizeMusicNamePart(parsed.artist);
+  const title = humanizeMusicNamePart(parsed.title);
   if (!artist || !title) return null;
 
   return { artist, title };

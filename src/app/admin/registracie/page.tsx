@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Calendar, ChevronRight, MapPin, Trash2 } from "lucide-react";
 import type { QuizEvent } from "@/lib/data";
 import { formatEventDateLabel, parseSkEventDateTime, sortEventsForAdminOverview } from "@/lib/data";
-import { futureQuizMatchesDate, groupRegistrationsByTerm, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets } from "@/lib/future-quizzes";
+import { futureQuizMatchesDate, groupRegistrationsByTerm, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets, type RegistrationTermGroup } from "@/lib/future-quizzes";
 import {
   estimatedEntryRevenue,
   formatEuroAmount,
@@ -15,6 +15,7 @@ import {
 } from "@/lib/registration-utils";
 import AdminRegistrationRow, { type AdminRegistration } from "@/components/admin/AdminRegistrationRow";
 import RegistrationShareList from "@/components/admin/RegistrationShareList";
+import TermRegistrationsBulkDelete from "@/components/admin/TermRegistrationsBulkDelete";
 import { isPayRegistration } from "@/lib/pay-admin";
 
 function matchesFilter(reg: AdminRegistration, filter: string): boolean {
@@ -46,6 +47,7 @@ export default function RegistraciaPage() {
   const [filter, setFilter] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [clearingVenueSlug, setClearingVenueSlug] = useState<string | null>(null);
+  const [clearingTermKey, setClearingTermKey] = useState<string | null>(null);
   const [updatingPlayersId, setUpdatingPlayersId] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
@@ -274,6 +276,49 @@ export default function RegistraciaPage() {
     }
   };
 
+  const clearTerm = async (event: QuizEvent, group: RegistrationTermGroup<AdminRegistration>) => {
+    if (group.registrations.length === 0) return;
+    const ids = group.registrations.map((entry) => entry.id);
+    const previous = regs;
+    for (const id of ids) removedRegIds.current.add(id);
+    setRegs((prev) => prev.filter((entry) => !ids.includes(entry.id)));
+    setClearingTermKey(group.key);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/registrations", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: event.slug,
+          venue: event.venue,
+          quizDate: group.date,
+          eventDate: event.date,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        for (const id of ids) removedRegIds.current.delete(id);
+        setRegs(previous);
+        setMsg({ text: data.error ?? "Chyba pri mazaní registrácií termínu", ok: false });
+        return;
+      }
+      setMsg({
+        text:
+          (data.removed ?? ids.length) > 0
+            ? `Zmazané registrácie termínu ${group.title}: ${data.removed ?? ids.length}`
+            : "Na tento termín už žiadne registrácie neboli.",
+        ok: true,
+      });
+    } catch {
+      for (const id of ids) removedRegIds.current.delete(id);
+      setRegs(previous);
+      setMsg({ text: "Sieťová chyba pri mazaní registrácií termínu", ok: false });
+    } finally {
+      setClearingTermKey(null);
+    }
+  };
+
   const listEvents = grouped.sections.filter(({ event, list }) => isUpcomingEvent(event) || list.length > 0);
 
   if (selectedEvent) {
@@ -358,7 +403,17 @@ export default function RegistraciaPage() {
         <div className="space-y-8">
             {displayedGroups.map((group) => (
               <section key={group.key}>
-                <h2 className="font-semibold text-brand-text mb-3">{group.title}</h2>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-3">
+                  <h2 className="font-semibold text-brand-text min-w-0">{group.title}</h2>
+                  {group.registrations.length > 0 ? (
+                    <TermRegistrationsBulkDelete
+                      termLabel={group.title}
+                      count={group.registrations.length}
+                      busy={clearingTermKey === group.key}
+                      onDelete={() => clearTerm(event, group)}
+                    />
+                  ) : null}
+                </div>
                 {group.registrations.length === 0 ? (
                   <p className="text-brand-muted text-sm">Na tento termín zatiaľ nikto nie je prihlásený.</p>
                 ) : (
@@ -408,7 +463,7 @@ export default function RegistraciaPage() {
       {msg && <p className={`text-sm mb-4 ${msg.ok ? "text-green-600" : "text-red-500"}`}>{msg.text}</p>}
       <div className="flex flex-wrap items-center gap-3 mb-8">
         <input
-          className="input text-sm max-w-xs"
+          className="input text-sm w-full sm:max-w-xs"
           placeholder="Hľadať podnik..."
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -416,7 +471,7 @@ export default function RegistraciaPage() {
         <button
           type="button"
           onClick={() => load()}
-          className="text-sm font-semibold text-brand-orange-readable hover:underline"
+          className="text-sm font-semibold text-brand-orange-readable hover:underline min-h-[44px] px-2 py-2"
         >
           Obnoviť
         </button>

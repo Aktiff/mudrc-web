@@ -314,13 +314,13 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
   const fmtNum = (v: number) => v % 1 === 0 ? v : Number(v.toFixed(2));
 
   return (
-    <div className="max-w-2xl">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3">
-          <Link href={backUrl} className="text-brand-muted hover:text-brand-text transition-colors">
+    <div className="max-w-2xl w-full min-w-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link href={backUrl} className="text-brand-muted hover:text-brand-text transition-colors shrink-0">
             <ChevronLeft className="w-5 h-5" />
           </Link>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs text-brand-muted font-medium uppercase tracking-wider mb-0.5">Kvíz</p>
             <h1 className="font-display text-3xl text-brand-text tracking-wide">{result.date}</h1>
           </div>
@@ -354,7 +354,7 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
       </div>
 
       {editing && (
-        <div className="bg-brand-card rounded-2xl border border-brand-orange/30 p-4 sm:p-6 mb-5">
+        <div className="bg-brand-card rounded-2xl border border-brand-orange/30 p-4 sm:p-6 mb-5 min-w-0">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-brand-text">Upraviť kvíz</h2>
             <button onClick={() => setEditing(false)} className="text-brand-muted hover:text-brand-text">
@@ -389,7 +389,7 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
       )}
 
       {canEditScores && (
-        <div className="bg-brand-card rounded-2xl border border-brand-border p-4 sm:p-6 mb-5">
+        <div className="bg-brand-card rounded-2xl border border-brand-border p-4 sm:p-6 mb-5 min-w-0">
           <h2 className="font-semibold text-brand-text mb-1">Hotový kvíz</h2>
           <LibraryQuizPicker
             value={assignmentLibraryQuizId}
@@ -428,7 +428,8 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
           )}
           {saveError && <p className="text-sm text-red-500 mt-2">{saveError}</p>}
         </div>
-        <table className="w-full">
+        <div className="admin-scroll-x">
+        <table className="w-full min-w-[20rem]">
           <thead>
             <tr className="border-b border-brand-border">
               <th className="text-left pl-4 pr-1 sm:px-6 py-3 text-xs text-brand-muted uppercase tracking-wider font-medium w-10">#</th>
@@ -466,6 +467,7 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

@@ -35,12 +35,15 @@ export async function findSoundClipConflictAsync(
   }
 }
 
-export async function addSoundBankItemAsync(input: NewSoundBankItemInput): Promise<SoundBankItem> {
+export async function addSoundBankItemAsync(
+  input: NewSoundBankItemInput,
+  ignoreQuizId?: string
+): Promise<SoundBankItem> {
   const res = await fetch("/api/admin/sound-bank", {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, ...(ignoreQuizId ? { ignoreQuizId } : {}) }),
   });
   const data = await res.json();
   if (!res.ok) {
