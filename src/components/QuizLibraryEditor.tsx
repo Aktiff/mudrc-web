@@ -77,7 +77,7 @@ import MusicBankQuestionForm from "@/components/MusicBankQuestionForm";
 import VideoBankQuestionForm from "@/components/VideoBankQuestionForm";
 import AudioUrlField from "@/components/admin/AudioUrlField";
 import VideoUrlField from "@/components/admin/VideoUrlField";
-import { artistTitleFromAnswer, DEFAULT_MUSIC_QUESTION_BODY, musicBankInputFromReturnedAudio, type MusicBankItem } from "@/lib/music-bank";
+import { DEFAULT_MUSIC_QUESTION_BODY, musicBankInputFromReturnedAudio, songFromAudioSample, type MusicBankItem } from "@/lib/music-bank";
 import { addMusicBankItemAsync, fetchMusicBankFromServer } from "@/lib/music-bank-client";
 import { DEFAULT_SOUND_QUESTION_BODY, type SoundBankItem } from "@/lib/sound-bank";
 import { addSoundBankItemAsync, fetchSoundBankFromServer } from "@/lib/sound-bank-client";
@@ -448,12 +448,15 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         return;
       }
       try {
-        await addSoundBankItemAsync({
-          label: input.label,
-          answer: input.answer,
-          audioUrl: input.audioUrl,
-          note: input.hostNote,
-        });
+        await addSoundBankItemAsync(
+          {
+            label: input.label,
+            answer: input.answer,
+            audioUrl: input.audioUrl,
+            note: input.hostNote,
+          },
+          quizRef.current?.id
+        );
       } catch {
         /* duplicita */
       }
@@ -1188,12 +1191,12 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
 
     const audioUrl = question.audioUrl?.trim() ?? "";
     if (audioUrl) {
-      const song = artistTitleFromAnswer(question.answer);
-      const namedSong =
-        song ??
-        (question.musicArtist?.trim() && question.musicTitle?.trim()
-          ? { artist: question.musicArtist.trim(), title: question.musicTitle.trim() }
-          : null);
+      const namedSong = songFromAudioSample({
+        answer: question.answer,
+        label: question.mediaLabel,
+        musicArtist: question.musicArtist,
+        musicTitle: question.musicTitle,
+      });
       const where = namedSong ? "hudobné ukážky" : "iné ukážky";
       if (
         !window.confirm(
@@ -1228,14 +1231,17 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
           .catch(fail);
         return;
       }
-      void addSoundBankItemAsync({
-        label: question.mediaLabel?.trim() || question.body.trim(),
-        answer: question.answer.trim(),
-        audioUrl,
-        note: question.hostNote?.trim() || undefined,
-        questionBody: question.body.trim(),
-        tags: question.tags,
-      })
+      void addSoundBankItemAsync(
+        {
+          label: question.mediaLabel?.trim() || question.body.trim(),
+          answer: question.answer.trim(),
+          audioUrl,
+          note: question.hostNote?.trim() || undefined,
+          questionBody: question.body.trim(),
+          tags: question.tags,
+        },
+        quizRef.current?.id
+      )
         .then(() => {
           void refreshSoundBank();
           setMsg({ text: `Ukážka je v banke medzi ${where}. V tomto kvíze ostala.`, ok: true });
@@ -1594,12 +1600,12 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
       audioUrl &&
       (answer || (question.musicArtist?.trim() && question.musicTitle?.trim()))
     ) {
-      const song = artistTitleFromAnswer(question.answer);
-      const namedSong =
-        song ??
-        (question.musicArtist?.trim() && question.musicTitle?.trim()
-          ? { artist: question.musicArtist.trim(), title: question.musicTitle.trim() }
-          : null);
+      const namedSong = songFromAudioSample({
+        answer: question.answer,
+        label: question.mediaLabel,
+        musicArtist: question.musicArtist,
+        musicTitle: question.musicTitle,
+      });
       if (namedSong) {
         await keepIfAlreadyThere(() =>
           addMusicBankItemAsync(
@@ -1618,14 +1624,17 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         return;
       }
       await keepIfAlreadyThere(() =>
-        addSoundBankItemAsync({
-          label: question.mediaLabel?.trim() || question.body.trim() || answer,
-          answer,
-          audioUrl,
-          note: question.hostNote?.trim() || undefined,
-          questionBody: question.body.trim() || undefined,
-          tags: question.tags,
-        })
+        addSoundBankItemAsync(
+          {
+            label: question.mediaLabel?.trim() || question.body.trim() || answer,
+            answer,
+            audioUrl,
+            note: question.hostNote?.trim() || undefined,
+            questionBody: question.body.trim() || undefined,
+            tags: question.tags,
+          },
+          quizRef.current?.id
+        )
       );
       await refreshSoundBank();
       return;

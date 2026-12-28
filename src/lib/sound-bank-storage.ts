@@ -55,7 +55,8 @@ export async function writeStoredSoundBank(clips: SoundBankItem[]): Promise<void
 export async function findSoundClipConflict(
   label: string,
   answer: string,
-  excludeId?: string
+  excludeId?: string,
+  ignoreQuizId?: string
 ): Promise<SoundClipDuplicateConflict | null> {
   const key = soundClipKey(label, answer);
   const bank = await readStoredSoundBank();
@@ -69,6 +70,7 @@ export async function findSoundClipConflict(
 
   const quizzes = await readAllLibraryQuizzes();
   for (const quiz of quizzes) {
+    if (ignoreQuizId && quiz.id === ignoreQuizId) continue;
     for (const question of quiz.questions ?? []) {
       const identity = soundIdentityFromQuestionFields({
         kind: question.kind,
@@ -90,10 +92,14 @@ export async function findSoundClipConflict(
   return null;
 }
 
-export async function addStoredSoundBankItem(input: NewSoundBankItemInput): Promise<SoundBankItem> {
+/** `ignoreQuizId`: ukážka sa vracia z tohto kvízu, jeho uložená verzia ju ešte môže mať. */
+export async function addStoredSoundBankItem(
+  input: NewSoundBankItemInput,
+  ignoreQuizId?: string
+): Promise<SoundBankItem> {
   const label = input.label.trim();
   const answer = input.answer.trim();
-  const conflict = await findSoundClipConflict(label, answer);
+  const conflict = await findSoundClipConflict(label, answer, undefined, ignoreQuizId);
   if (conflict) {
     throw new SoundClipDuplicateError(conflict);
   }
