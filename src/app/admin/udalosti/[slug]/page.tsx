@@ -1374,9 +1374,9 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
   }
 
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
+    <div className="w-full min-w-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-6">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
           <Link href="/admin/udalosti" className="text-brand-muted-light hover:text-brand-text transition-colors">
             <ChevronLeft className="w-5 h-5" />
           </Link>
@@ -1411,7 +1411,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
           )}
         </div>
         {!isNew && isOwner && (
-          <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-2 sm:shrink-0">
             <button
               onClick={() => void toggleRegistrationOpen()}
               className={`flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl border transition-colors ${
@@ -1444,7 +1444,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         </div>
       )}
 
-      <div className="flex gap-1 bg-brand-surface p-1 rounded-xl mb-6 w-fit flex-wrap border border-brand-border">
+      <div className="flex gap-1 bg-brand-surface p-1 rounded-xl mb-6 w-full max-w-full flex-wrap border border-brand-border">
         <button className={tabClass("pridat")} onClick={() => setTab("pridat")}>+ Pridať kvíz</button>
         {!isModerator && (
           <button className={tabClass("info")} onClick={() => setTab("info")}>Základné info</button>
@@ -1485,7 +1485,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
 
       {tab === "info" && (
         <div className="bg-brand-card rounded-2xl border border-brand-border p-6 space-y-5">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="label">Podnik</label>
               <input className="input" value={form.venue} onChange={(e) => set("venue", e.target.value)} placeholder="Lili Cafe" />
@@ -1494,7 +1494,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               <label className="label">Mesto</label>
               <input className="input" value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="Oslany" />
             </div>
-            <div className="col-span-2 max-w-md">
+            <div className="sm:col-span-2 max-w-md min-w-0">
               <label className="label">Typ kvízu</label>
               <QuizTypeField
                 id="event-quiz-type"
@@ -1577,7 +1577,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               </div>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="label">Dátum kvízu</label>
               <AdminDatePicker
@@ -1626,7 +1626,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
             value={form.adminNote ?? ""}
             onChange={(adminNote) => set("adminNote", adminNote)}
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="label">Min. hráčov v tíme</label>
               <input className="input" type="number" min="1" value={form.minPlayers} onChange={(e) => set("minPlayers", Number(e.target.value))} />
@@ -1636,7 +1636,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               <input className="input" type="number" min="1" value={form.maxPlayers} onChange={(e) => set("maxPlayers", Number(e.target.value))} />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="label">Počet otázok</label>
               <input className="input" type="number" value={form.questions} onChange={(e) => set("questions", Number(e.target.value))} />
@@ -1743,6 +1743,87 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               )}
             </div>
           )}
+          {leagueEditorRows.length === 0 && (
+            <p className="text-brand-muted text-sm py-4 text-center mb-4">
+              Zatiaľ žiadne tímy v lige. Použi zelené tlačidlo „Obnoviť ligu zo zálohy“ vyššie.
+            </p>
+          )}
+          <div className="md:hidden space-y-2 mb-4">
+            {leagueEditorRows.map((item) =>
+              item.merged ? (
+                <div key={`m-${item.rowId}`} className="rounded-xl border border-brand-border p-3 space-y-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-brand-muted text-sm w-6 shrink-0">{item.row.rank}.</span>
+                    <div className="min-w-0 flex-1">
+                    <TeamAutocomplete
+                      className="input text-sm py-2 min-w-0"
+                      value={leagueNameDrafts[item.rowId] ?? item.row.teamName}
+                      onChange={(value) =>
+                        setLeagueNameDrafts((current) => ({ ...current, [item.rowId]: value }))
+                      }
+                      suggestions={leagueNameSuggestions}
+                      placeholder="Názov tímu"
+                    />
+                    </div>
+                  </div>
+                  {item.included.length > 0 ? (
+                    <p className="text-xs text-brand-muted">Body z {item.included.join(", ")} sú už v tomto riadku.</p>
+                  ) : null}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="label">Body</span>
+                      <div className="text-sm font-semibold text-brand-text py-2">{item.row.points}</div>
+                    </div>
+                    <label className="block">
+                      <span className="label">Kvízy</span>
+                      <input
+                        className="input text-sm py-2 text-center"
+                        type="number"
+                        min={0}
+                        value={item.row.quizzesPlayed}
+                        onChange={(e) => updateMergedQuizzesPlayed(item.indexes, Number(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                </div>
+              ) : (
+                <div key={`m-${item.indexes[0] ?? item.row.teamName}`} className="rounded-xl border border-brand-border p-3 space-y-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-brand-muted text-sm w-6 shrink-0">{item.row.rank}.</span>
+                    <div className="min-w-0 flex-1">
+                    <TeamAutocomplete
+                      className="input text-sm py-2 min-w-0"
+                      value={form.leagueTable[item.indexes[0]]?.teamName ?? item.row.teamName}
+                      onChange={(value) => updateLeagueRow(item.indexes[0], "teamName", value)}
+                      suggestions={leagueNameSuggestions}
+                      placeholder="Názov tímu"
+                    />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeLeagueRow(item.indexes[0])}
+                      className="text-brand-muted-light hover:text-red-400 transition-colors p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
+                      aria-label="Zmazať tím z ligy"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <span className="label">Body</span>
+                      <input className="input text-sm py-2 text-center" type="number" value={form.leagueTable[item.indexes[0]]?.points ?? item.row.points} onChange={(e) => updateLeagueRow(item.indexes[0], "points", Number(e.target.value))} />
+                    </label>
+                    <label className="block">
+                      <span className="label">Kvízy</span>
+                      <input className="input text-sm py-2 text-center" type="number" value={form.leagueTable[item.indexes[0]]?.quizzesPlayed ?? item.row.quizzesPlayed} onChange={(e) => updateLeagueRow(item.indexes[0], "quizzesPlayed", Number(e.target.value))} />
+                    </label>
+                  </div>
+                </div>
+              )
+            )}
+          </div>
+          <div className="hidden md:block admin-scroll-x mb-4">
+          <div className="min-w-[32rem]">
           {leagueEditorRows.length > 0 && (
             <div className="grid grid-cols-[2rem_1fr_6rem_6rem_2rem] gap-2 text-xs text-brand-muted mb-2 px-0.5">
               <span>#</span>
@@ -1753,11 +1834,6 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
             </div>
           )}
           <div className="space-y-2 mb-4">
-            {leagueEditorRows.length === 0 && (
-              <p className="text-brand-muted text-sm py-4 text-center">
-                Zatiaľ žiadne tímy v lige. Použi zelené tlačidlo „Obnoviť ligu zo zálohy“ vyššie.
-              </p>
-            )}
             {leagueEditorRows.map((item) =>
               item.merged ? (
                 <div key={item.rowId} className="grid grid-cols-[2rem_1fr_6rem_6rem_2rem] gap-2 items-center">
@@ -1798,12 +1874,14 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                   />
                   <input className="input text-sm py-2 text-center" type="number" value={form.leagueTable[item.indexes[0]]?.points ?? item.row.points} onChange={(e) => updateLeagueRow(item.indexes[0], "points", Number(e.target.value))} />
                   <input className="input text-sm py-2 text-center" type="number" value={form.leagueTable[item.indexes[0]]?.quizzesPlayed ?? item.row.quizzesPlayed} onChange={(e) => updateLeagueRow(item.indexes[0], "quizzesPlayed", Number(e.target.value))} />
-                  <button onClick={() => removeLeagueRow(item.indexes[0])} className="text-brand-muted-light hover:text-red-400 transition-colors">
+                  <button onClick={() => removeLeagueRow(item.indexes[0])} className="text-brand-muted-light hover:text-red-400 transition-colors p-2">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               )
             )}
+          </div>
+          </div>
           </div>
           <button onClick={addLeagueRow} className="btn-outline text-sm py-2 px-4 w-full justify-center">
             <Plus className="w-4 h-4" /> Pridať tím
@@ -1839,6 +1917,64 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               />
             </div>
           </div>
+          <div className="md:hidden space-y-3 mb-6">
+            {quizTeams.map((team, i) => (
+              <div key={`m-${i}`} className="rounded-xl border border-brand-border p-3 space-y-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="min-w-0 flex-1">
+                  <TeamAutocomplete
+                    className="input py-2.5 min-w-0"
+                    value={team.name}
+                    onChange={(v) => updateQuizTeam(i, "name", v)}
+                    suggestions={teamNameSuggestions}
+                    placeholder={`Tím ${i + 1}`}
+                  />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeQuizTeam(i)}
+                    className="text-brand-muted-light hover:text-red-400 transition-colors p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
+                    aria-label={`Zmazať tím ${i + 1}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {Array.from({ length: form.rounds || 4 }, (_, k) => (
+                    <label key={k} className="block min-w-0">
+                      <span className="label">K{k + 1}</span>
+                      <input
+                        className="input py-2.5 text-center"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={team.scores[k] ?? 0}
+                        onChange={(e) => updateQuizTeam(i, k, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                  <div>
+                    <span className="label">Body</span>
+                    <div className="font-display text-2xl text-brand-orange py-1">{getTotal(team.scores)}</div>
+                  </div>
+                  <label className="block min-w-0">
+                    <span className="label">Hráči</span>
+                    <input
+                      className="input py-2.5 text-center"
+                      type="number"
+                      min="0"
+                      max="99"
+                      value={team.players || ""}
+                      placeholder="0"
+                      onChange={(e) => updateQuizTeam(i, "players", e.target.value)}
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block admin-scroll-x mb-6">
+          <div className="min-w-[36rem]">
           <div className="grid gap-3 mb-2 pr-9" style={{ gridTemplateColumns: `1fr repeat(${form.rounds || 4}, 5rem) 4.5rem 4.5rem` }}>
             <span className="text-xs text-brand-muted uppercase tracking-wider font-medium">Tím</span>
             {Array.from({ length: form.rounds || 4 }, (_, i) => (
@@ -1878,11 +2014,13 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                   placeholder="0"
                   onChange={(e) => updateQuizTeam(i, "players", e.target.value)}
                 />
-                <button onClick={() => removeQuizTeam(i)} className="text-brand-muted-light hover:text-red-400 transition-colors flex justify-center">
+                <button onClick={() => removeQuizTeam(i)} className="text-brand-muted-light hover:text-red-400 transition-colors flex justify-center p-2">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             ))}
+          </div>
+          </div>
           </div>
           {(() => {
             const quizPlayers = quizTeams.reduce((sum, team) => sum + (team.name.trim() ? team.players : 0), 0);
@@ -2235,7 +2373,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                       return (
                         <div
                           key={option}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-brand-border px-4 py-3"
+                          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-brand-border px-4 py-3"
                         >
                           <div>
                             <div className="font-medium text-brand-text">{formatPollOptionLabel(option)}</div>
@@ -2305,7 +2443,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                 {pollAdmin.votes.map((vote) => (
                   <div
                     key={vote.id}
-                    className="rounded-xl border border-brand-border p-4 flex items-start justify-between gap-4"
+                    className="rounded-xl border border-brand-border p-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4"
                   >
                     <div className="min-w-0">
                       <div className="font-display text-xl text-brand-text">{vote.teamName}</div>
@@ -2391,26 +2529,26 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               const quizKey = encodeURIComponent(quizResultKey(r));
               const originalIndex = form.pastResults.findIndex((row) => quizResultKey(row) === quizResultKey(r));
               return (
-                <div key={`${quizResultKey(r)}-${i}`} className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-colors ${hasDetail ? "border-brand-border hover:border-brand-orange hover:bg-brand-warm group" : "border-brand-border bg-brand-surface"}`}>
+                <div key={`${quizResultKey(r)}-${i}`} className={`flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3 rounded-xl border transition-colors ${hasDetail ? "border-brand-border hover:border-brand-orange hover:bg-brand-warm group" : "border-brand-border bg-brand-surface"}`}>
                   {hasDetail ? (
                     <>
                       <a
                         href={`/admin/udalosti/${encodeURIComponent(params.slug)}/kviz/${quizKey}`}
-                        className="flex items-center gap-3 flex-1 min-w-0"
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 flex-1 min-w-0"
                       >
                         <span className="font-semibold text-brand-text text-sm">{r.date}</span>
                         <span className="text-brand-muted text-sm">víťaz</span>
-                        <span className="font-semibold text-brand-orange text-sm">{r.winnerTeam}</span>
+                        <span className="font-semibold text-brand-orange text-sm break-words">{r.winnerTeam}</span>
                         <span className="text-brand-text text-sm font-medium">
                           {playedQuizLabel(r, libraryQuizTitles, libraryTitlesReady)}
                         </span>
-                        <span className="ml-auto text-brand-muted text-sm">{r.points} bodov</span>
+                        <span className="sm:ml-auto text-brand-muted text-sm">{r.points} bodov</span>
                         <ChevronLeft className="w-4 h-4 text-brand-muted-light group-hover:text-brand-orange rotate-180 transition-all" />
                       </a>
                       {isOwner && (
                         <button
                           onClick={() => deleteQuiz(quizResultKey(r))}
-                          className="text-brand-muted-light hover:text-red-500 transition-colors shrink-0 p-1"
+                          className="text-brand-muted-light hover:text-red-500 transition-colors shrink-0 p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center self-end sm:self-auto"
                           title="Zmazať kvíz"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2419,17 +2557,19 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                     </>
                   ) : (
                     <>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 flex-1 min-w-0">
                       <span className="font-semibold text-brand-muted text-sm">{r.date}</span>
                       <span className="text-brand-muted text-sm">víťaz</span>
-                      <span className="font-semibold text-brand-muted text-sm">{r.winnerTeam}</span>
-                      <span className="ml-auto text-brand-muted text-sm">{r.points} bodov</span>
+                      <span className="font-semibold text-brand-muted text-sm break-words">{r.winnerTeam}</span>
+                      <span className="sm:ml-auto text-brand-muted text-sm">{r.points} bodov</span>
+                      </div>
                       {isOwner && (
                         <button
                           onClick={() => {
                             if (!confirm("Naozaj zmazať tento výsledok?")) return;
                             removeResult(originalIndex >= 0 ? originalIndex : form.pastResults.length - 1 - i);
                           }}
-                          className="text-brand-muted-light hover:text-red-500 transition-colors shrink-0 p-1"
+                          className="text-brand-muted-light hover:text-red-500 transition-colors shrink-0 p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center self-end sm:self-auto"
                           title="Zmazať výsledok"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2445,13 +2585,13 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
         </div>
       )}
 
-      <div className="flex items-center justify-between mt-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-6">
         <div>
           {!isNew && isOwner && (
             <button
               onClick={deleteEvent}
               disabled={deleting}
-              className="text-sm text-red-400 hover:text-red-600 transition-colors flex items-center gap-1.5"
+              className="text-sm text-red-400 hover:text-red-600 transition-colors flex items-center gap-1.5 min-h-[44px] py-2"
               title="Natrvalo zmazať celý podnik z databázy"
             >
               <Trash2 className="w-4 h-4" />
@@ -2459,7 +2599,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
             </button>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {msg && (
             <span className={`text-sm font-medium ${msg.ok ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>
               {msg.text}

@@ -227,7 +227,7 @@ export default function HotoveKvizyList({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p className="text-brand-muted text-sm">
             {loading
