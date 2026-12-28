@@ -22,12 +22,13 @@ import LibraryQuizPicker from "@/components/LibraryQuizPicker";
 import { fetchLibraryQuizList } from "@/lib/quiz-library-client";
 import AdminRegistrationRow from "@/components/admin/AdminRegistrationRow";
 import RegistrationShareList from "@/components/admin/RegistrationShareList";
+import TermRegistrationsBulkDelete from "@/components/admin/TermRegistrationsBulkDelete";
 import QuizTypeField from "@/components/admin/QuizTypeField";
 import { DEFAULT_QUIZ_TYPE, normalizeQuizTypeLabel, quizTypeFromLibraryTitle, quizTypeOrDefault, rememberQuizTypes, STANDARD_QUIZ_TYPES, splitVenueQuizType, venueQuizLabel } from "@/lib/quiz-type";
 import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton";
 import AdminNotePanel from "@/components/admin/AdminNotePanel";
 import ModeratorGrantsPanel from "@/components/admin/ModeratorGrantsPanel";
-import { futureQuizMatchesDate, groupRegistrationsByTerm, nearestUpcomingNight, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets } from "@/lib/future-quizzes";
+import { futureQuizMatchesDate, groupRegistrationsByTerm, nearestUpcomingNight, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets, type RegistrationTermGroup } from "@/lib/future-quizzes";
 import { RuleListEditor } from "@/components/admin/RuleListEditor";
 import { normalizeQuizRules } from "@/lib/quiz-rules";
 import {
@@ -229,6 +230,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
   const [deletingRegId, setDeletingRegId] = useState<string | null>(null);
   const [updatingPlayersRegId, setUpdatingPlayersRegId] = useState<string | null>(null);
   const [clearingRegs, setClearingRegs] = useState(false);
+  const [clearingTermKey, setClearingTermKey] = useState<string | null>(null);
   const [newRegTeamName, setNewRegTeamName] = useState("");
   const [newRegPhone, setNewRegPhone] = useState("");
   const [movingRegId, setMovingRegId] = useState<string | null>(null);
@@ -945,6 +947,49 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       setMsg({ text: "Sieťová chyba pri mazaní registrácií", ok: false });
     } finally {
       setClearingRegs(false);
+    }
+  };
+
+  const clearTermRegistrations = async (group: RegistrationTermGroup<EventRegistration>) => {
+    if (group.registrations.length === 0) return;
+    const ids = group.registrations.map((entry) => entry.id);
+    const previous = registrations;
+    for (const id of ids) removedRegIds.current.add(id);
+    setRegistrations((prev) => prev.filter((entry) => !ids.includes(entry.id)));
+    setClearingTermKey(group.key);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/registrations", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: params.slug,
+          venue: form.venue,
+          quizDate: group.date,
+          eventDate: form.date,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setMsg({
+          text:
+            (data.removed ?? ids.length) > 0
+              ? `Zmazané registrácie termínu ${group.title}: ${data.removed ?? ids.length}`
+              : "Na tento termín už žiadne registrácie neboli.",
+          ok: true,
+        });
+      } else {
+        for (const id of ids) removedRegIds.current.delete(id);
+        setRegistrations(previous);
+        setMsg({ text: data.error ?? "Chyba pri mazaní registrácií termínu", ok: false });
+      }
+    } catch {
+      for (const id of ids) removedRegIds.current.delete(id);
+      setRegistrations(previous);
+      setMsg({ text: "Sieťová chyba pri mazaní registrácií termínu", ok: false });
+    } finally {
+      setClearingTermKey(null);
     }
   };
 
@@ -2109,7 +2154,17 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
             <div className="space-y-8">
             {displayedRegistrationGroups.map((group) => (
               <section key={group.key}>
-                <h3 className="font-semibold text-brand-text mb-3">{group.title}</h3>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-3">
+                  <h3 className="font-semibold text-brand-text min-w-0">{group.title}</h3>
+                  {group.registrations.length > 0 ? (
+                    <TermRegistrationsBulkDelete
+                      termLabel={group.title}
+                      count={group.registrations.length}
+                      busy={clearingTermKey === group.key}
+                      onDelete={() => void clearTermRegistrations(group)}
+                    />
+                  ) : null}
+                </div>
                 {group.registrations.length === 0 ? (
                   <p className="text-brand-muted text-sm">Na tento termín zatiaľ nikto nie je prihlásený.</p>
                 ) : (
