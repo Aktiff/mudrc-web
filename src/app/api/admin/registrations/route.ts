@@ -14,11 +14,12 @@ import {
   readPayTeams,
   scrubStrayMockPayTeamsOffRealEvents,
 } from "@/lib/pay-storage";
-import { dedupeRegistrationsPreferNewest } from "@/lib/registration-utils";
+import { dedupeRegistrationsPreferNewest, registrationMatchesEvent } from "@/lib/registration-utils";
 import {
   deleteRegistrationById,
   deleteRegistrationsByIds,
   deleteRegistrationsForEvent,
+  readEvents,
   readRegistrations,
   updateRegistrationById,
   upsertRegistration,
@@ -188,25 +189,89 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-async function idsFromDeleteRequest(req: NextRequest): Promise<string[]> {
-  const fromQuery = (req.nextUrl.searchParams.get("ids") ?? "")
+type DeletePayload = {
+  ids: string[];
+  slug: string;
+  venue: string;
+  quizDate: string;
+  eventDate: string;
+};
+
+async function parseDeleteRequest(req: NextRequest): Promise<DeletePayload> {
+  const fromQueryIds = (req.nextUrl.searchParams.get("ids") ?? "")
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
   const contentType = req.headers.get("content-type") ?? "";
-  if (!contentType.includes("application/json")) return fromQuery;
-  const body = (await req.json().catch(() => null)) as { ids?: unknown } | null;
-  const fromBody = Array.isArray(body?.ids)
+  const body = contentType.includes("application/json")
+    ? ((await req.json().catch(() => null)) as {
+        ids?: unknown;
+        slug?: unknown;
+        venue?: unknown;
+        quizDate?: unknown;
+        eventDate?: unknown;
+      } | null)
+    : null;
+  const fromBodyIds = Array.isArray(body?.ids)
     ? body.ids.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
     : [];
-  return Array.from(new Set([...fromQuery, ...fromBody]));
+  const read = (queryKey: string, bodyValue: unknown) => {
+    if (typeof bodyValue === "string" && bodyValue.trim()) return bodyValue.trim();
+    return (req.nextUrl.searchParams.get(queryKey) ?? "").trim();
+  };
+  return {
+    ids: Array.from(new Set([...fromQueryIds, ...fromBodyIds])),
+    slug: read("slug", body?.slug),
+    venue: read("venue", body?.venue),
+    quizDate:
+      read("quizDate", body?.quizDate) ||
+      (req.nextUrl.searchParams.get("date") ?? "").trim(),
+    eventDate: read("eventDate", body?.eventDate),
+  };
+}
+
+async function deleteRegistrationsForTerm(options: {
+  slug: string;
+  venue: string;
+  quizDate: string;
+  eventDate: string;
+}): Promise<number> {
+  const { slug, venue, quizDate } = options;
+  let nearestDate = options.eventDate;
+  if (!nearestDate && slug) {
+    const { events } = await readEvents();
+    nearestDate = events.find((event) => event.slug === slug)?.date ?? "";
+  }
+  nearestDate = nearestDate || quizDate;
+
+  const [{ registrations }, payTeams] = await Promise.all([readRegistrations(), readPayTeams()]);
+  const classicIds = registrations
+    .filter((reg) => registrationMatchesEvent(reg, slug, venue) && registrationOnTerm(reg, quizDate, nearestDate))
+    .map((reg) => reg.id);
+  const payTeamIds = payTeams
+    .filter(
+      (team) =>
+        team.status !== "cancelled" &&
+        ((slug && team.eventSlug === slug) ||
+          (!slug && venue && team.venue.trim().toLowerCase() === venue.trim().toLowerCase())) &&
+        registrationOnTerm({ quizDate: team.quizDate }, quizDate, nearestDate)
+    )
+    .map((team) => team.id);
+
+  const [removedClassic, removedPay] = await Promise.all([
+    classicIds.length > 0 ? deleteRegistrationsByIds(classicIds) : Promise.resolve(0),
+    payTeamIds.length > 0 ? cancelPayTeamsByIds(payTeamIds) : Promise.resolve(0),
+  ]);
+  return removedClassic + removedPay;
 }
 
 export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
-  const slug = req.nextUrl.searchParams.get("slug");
-  const venue = req.nextUrl.searchParams.get("venue");
-  const ids = id ? [] : await idsFromDeleteRequest(req);
+  const payload = id ? null : await parseDeleteRequest(req);
+  const slug = payload?.slug || req.nextUrl.searchParams.get("slug");
+  const venue = payload?.venue || req.nextUrl.searchParams.get("venue");
+  const quizDate = payload?.quizDate ?? "";
+  const ids = payload?.ids ?? [];
 
   try {
     if (id) {
@@ -243,6 +308,19 @@ export async function DELETE(req: NextRequest) {
       });
     }
 
+    if ((slug || venue) && quizDate) {
+      const removed = await deleteRegistrationsForTerm({
+        slug: slug ?? "",
+        venue: venue ?? "",
+        quizDate,
+        eventDate: payload?.eventDate ?? "",
+      });
+      if (removed > 0) {
+        triggerFinanceSyncWebhook("registration.delete", { eventSlug: slug ?? undefined });
+      }
+      return NextResponse.json({ ok: true, removed, quizDate });
+    }
+
     if (slug || venue) {
       const removed = await deleteRegistrationsForEvent(slug ?? "", venue ?? undefined);
       if (removed > 0) {
@@ -251,7 +329,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ ok: true, removed });
     }
 
-    return NextResponse.json({ error: "Chýba parameter id, ids, slug alebo venue" }, { status: 400 });
+    return NextResponse.json({ error: "Chýba parameter id, ids, slug, venue alebo quizDate" }, { status: 400 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Chyba pri mazaní registrácie";
     return NextResponse.json({ error: message }, { status: 500 });
