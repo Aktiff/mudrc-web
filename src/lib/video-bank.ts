@@ -1,3 +1,4 @@
+import { isSpecialBankId } from "@/lib/special-bank-id";
 import { normalizeTags } from "@/lib/quiz-question-tags";
 
 export const VIDEO_BANK_ID_PREFIX = "video-bank-";
@@ -140,6 +141,7 @@ export function videoIdentityFromQuestionFields(input: {
   bankQuestionId?: string;
   mediaLabel?: string;
 }): { label: string; answer: string; key: string } | null {
+  if (isSpecialBankId(input.bankQuestionId)) return null;
   if (input.kind !== "video" && !isVideoBankId(input.bankQuestionId ?? "")) {
     return null;
   }

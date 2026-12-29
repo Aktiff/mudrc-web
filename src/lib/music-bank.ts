@@ -1,3 +1,4 @@
+import { isSpecialBankId } from "@/lib/special-bank-id";
 import { normalizeTags } from "@/lib/quiz-question-tags";
 
 export const MUSIC_BANK_STORAGE_KEY = "mudrc-music-bank";
@@ -277,6 +278,7 @@ export function musicIdentityFromQuestionFields(input: {
   answer?: string;
   bankQuestionId?: string;
 }): { artist: string; title: string; key: string } | null {
+  if (isSpecialBankId(input.bankQuestionId)) return null;
   if (input.kind !== "music" && !isMusicBankId(input.bankQuestionId ?? "")) {
     return null;
   }

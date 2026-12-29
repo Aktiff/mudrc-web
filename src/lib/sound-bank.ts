@@ -1,3 +1,4 @@
+import { isSpecialBankId } from "@/lib/special-bank-id";
 import { normalizeTags } from "@/lib/quiz-question-tags";
 
 export const SOUND_BANK_ID_PREFIX = "sound-bank-";
@@ -141,6 +142,7 @@ export function soundIdentityFromQuestionFields(input: {
   bankQuestionId?: string;
   mediaLabel?: string;
 }): { label: string; answer: string; key: string } | null {
+  if (isSpecialBankId(input.bankQuestionId)) return null;
   if (input.kind !== "sound" && !isSoundBankId(input.bankQuestionId ?? "")) {
     return null;
   }

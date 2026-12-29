@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical, MonitorPlay, Plus, RotateCcw, Save, Smartphone, Trash2, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronLeft, CopyPlus, Recycle, ChevronRight, ChevronUp, GripVertical, MonitorPlay, Plus, RotateCcw, Save, Smartphone, Trash2, X } from "lucide-react";
 import OfflinePresentationDownloadButton from "@/components/OfflinePresentationDownloadButton";
 import type { QuizEvent } from "@/lib/data";
 import { playbackMediaSrc } from "@/lib/media-url";
@@ -72,6 +72,15 @@ import {
 import { buildPresentationSlides } from "@/lib/quiz-presentation";
 import QuizAnswerKey from "@/components/QuizAnswerKey";
 import QuizQuestionBankPanel from "@/components/QuizQuestionBankPanel";
+import SpecialBankPanel from "@/components/SpecialBankPanel";
+import {
+  createSpecialBankLookup,
+  insertSpecialBankItem,
+  isSpecialBankId,
+  specialBankAddMessage,
+  type SpecialBankItem,
+} from "@/lib/special-bank";
+import { copyQuestionsToSpecialBank, fetchSpecialBank } from "@/lib/special-bank-client";
 import CustomBankQuestionForm from "@/components/CustomBankQuestionForm";
 import MusicBankQuestionForm from "@/components/MusicBankQuestionForm";
 import VideoBankQuestionForm from "@/components/VideoBankQuestionForm";
@@ -414,11 +423,37 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
   const [soundBankClips, setSoundBankClips] = useState<SoundBankItem[]>([]);
   const [videoBankClips, setVideoBankClips] = useState<VideoBankItem[]>([]);
   const [serverBackupFilled, setServerBackupFilled] = useState<number | null>(null);
+  const [bankTab, setBankTab] = useState<"ordinary" | "special">("ordinary");
+  const [specialItems, setSpecialItems] = useState<SpecialBankItem[]>([]);
+  const [specialLoading, setSpecialLoading] = useState(true);
+  const [specialError, setSpecialError] = useState("");
+  const [copyingToSpecial, setCopyingToSpecial] = useState(false);
+  const [specialNote, setSpecialNote] = useState<{ at: string; text: string; ok: boolean } | null>(null);
   const quizRef = useRef<QuizLibraryItem | null>(null);
   const lastSavedJson = useRef("");
   const saveSeq = useRef(0);
   const recentCustomBank = useRef<CustomBankQuestion[]>([]);
   quizRef.current = quiz;
+
+  const refreshSpecialBank = useCallback(async () => {
+    setSpecialLoading(true);
+    setSpecialError("");
+    try {
+      setSpecialItems(await fetchSpecialBank());
+    } catch (err) {
+      setSpecialError(err instanceof Error ? err.message : "Špeciálnu banku sa nepodarilo načítať.");
+    } finally {
+      setSpecialLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("banka") === "specialna") setBankTab("special");
+    void refreshSpecialBank();
+    const showOrdinary = () => setBankTab("ordinary");
+    window.addEventListener("mudrc-show-bank-question", showOrdinary);
+    return () => window.removeEventListener("mudrc-show-bank-question", showOrdinary);
+  }, [refreshSpecialBank]);
 
   const refreshMusicBank = useCallback(async () => {
     setMusicBankTracks(await fetchMusicBankFromServer());
@@ -597,6 +632,19 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
     const current = quiz ? collectUsedQuestionBodyKeys([quiz]) : [];
     return Array.from(new Set([...otherUsedBodies, ...current]));
   }, [otherUsedBodies, quiz]);
+  const specialCopyByQuestion = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!specialItems.length) return map;
+    const lookup = createSpecialBankLookup(specialItems);
+    for (const question of questions) {
+      if (!isQuizQuestionFilled(question)) continue;
+      const hit = lookup.find(quizId, question);
+      if (hit) map.set(question.id, hit.id);
+    }
+    return map;
+  }, [questions, specialItems, quizId]);
+  const specialIdsInQuiz = useMemo(() => new Set(specialCopyByQuestion.values()), [specialCopyByQuestion]);
+
   const presentationCount = useMemo(
     () => (questions.length ? buildPresentationSlides(questions, quiz?.promos ?? []).length : 0),
     [questions, quiz?.promos]
@@ -803,6 +851,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
 
     const restoreToBank =
       displacedBankId &&
+      !isSpecialBankId(displacedBankId) &&
       displacedBankId !== bankId &&
       target.answer?.trim() &&
       target.audioUrl?.trim()
@@ -899,6 +948,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
 
     const restoreToBank =
       displacedBankId &&
+      !isSpecialBankId(displacedBankId) &&
       displacedBankId !== bankId &&
       target.mediaLabel?.trim() &&
       target.answer?.trim() &&
@@ -1017,12 +1067,88 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
     );
   };
 
+  const addSpecialItems = (added: SpecialBankItem[]) => {
+    if (added.length) setSpecialItems((prev) => [...added, ...prev]);
+  };
+
+  /** Ak bola kópia medzitým zo špeciálnej banky vymazaná, uloží ju tam znova. */
+  const keepInSpecialBank = async (question: QuizQuestionItem) => {
+    if (specialItems.some((item) => item.id === question.bankQuestionId) || !isQuizQuestionFilled(question)) return;
+    const result = await copyQuestionsToSpecialBank({ quizId, quizTitle: quizRef.current?.title ?? "", questions: [question] });
+    addSpecialItems(result.added);
+  };
+
+  const copyToSpecialBank = async (list: QuizQuestionItem[], at: string, single = false) => {
+    const filled = list.filter(isQuizQuestionFilled);
+    if (!filled.length) {
+      setSpecialNote({ at, text: "Nie je čo skopírovať — chýbajú vyplnené otázky.", ok: false });
+      return;
+    }
+    setCopyingToSpecial(true);
+    setSpecialNote(null);
+    try {
+      const result = await copyQuestionsToSpecialBank({ quizId, quizTitle: quizRef.current?.title ?? "", questions: filled });
+      addSpecialItems(result.added);
+      if (result.duplicates > filled.filter((q) => specialCopyByQuestion.has(q.id)).length) void refreshSpecialBank();
+      setSpecialNote({ at, text: specialBankAddMessage(result, single), ok: true });
+    } catch (err) {
+      setSpecialNote({ at, text: err instanceof Error ? err.message : "Kopírovanie do špeciálnej banky zlyhalo.", ok: false });
+    } finally {
+      setCopyingToSpecial(false);
+    }
+  };
+
+  const insertFromSpecialBank = (item: SpecialBankItem, targetId: string) => {
+    const target = questions.find((q) => q.id === targetId);
+    const displaced = target?.bankQuestionId;
+    // Ukážka z bežnej banky sa pri vložení z banky maže, pred prepísaním ju treba vrátiť.
+    if (target && displaced && !isSpecialBankId(displaced) && !isCustomBankQuestionId(displaced)) {
+      returnQuestionToBank(target.id, { confirm: false, clearSlot: false });
+    }
+    const placed = insertSpecialBankItem(questions, item, targetId, openRound);
+    if (!placed) return;
+    const forget = <T,>(prev: Record<string, T>) => {
+      if (!(placed.slotId in prev)) return prev;
+      const next = { ...prev };
+      delete next[placed.slotId];
+      return next;
+    };
+    setOrderDrafts(forget);
+    setMatchDrafts(forget);
+    setChoiceChecks(forget);
+    setNormalMediaChoice(forget);
+    setQuiz((prev) => {
+      if (!prev) return prev;
+      const result = insertSpecialBankItem(prev.questions, item, targetId, openRound);
+      if (!result) return prev;
+      return {
+        ...prev,
+        questions: result.questions,
+        usedBankQuestionIds: displaced
+          ? (prev.usedBankQuestionIds ?? []).filter((id) => id !== displaced)
+          : prev.usedBankQuestionIds,
+      };
+    });
+    setMsg({ text: "Otázka vložená zo špeciálnej banky.", ok: true });
+  };
+
   const returnQuestionToBank = (questionId: string, options?: { confirm?: boolean; clearSlot?: boolean }) => {
     const question = questions.find((q) => q.id === questionId);
     const bankId = question?.bankQuestionId;
     if (!question || !bankId) return;
     const ask = options?.confirm !== false;
     const clearSlot = options?.clearSlot !== false;
+    if (isSpecialBankId(bankId)) {
+      if (!clearSlot) return;
+      if (ask && !window.confirm("Vybrať otázku z tohto kvízu? V špeciálnej banke ostane.")) return;
+      void keepInSpecialBank(question)
+        .then(() => {
+          takeQuestionOutOfQuiz(questionId, bankId);
+          setMsg({ text: "Otázka je z kvízu preč. V špeciálnej banke ostala.", ok: true });
+        })
+        .catch((err) => setMsg({ text: err instanceof Error ? err.message : "Otázka ostala v kvíze.", ok: false }));
+      return;
+    }
     if (ask && !window.confirm("Vrátiť otázku do banky? Obsah otázky sa vymaže.")) return;
 
     const soundRestore =
@@ -1569,6 +1695,10 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
   };
 
   const saveQuestionBackToBank = async (question: QuizQuestionItem) => {
+    if (isSpecialBankId(question.bankQuestionId)) {
+      await keepInSpecialBank(question);
+      return;
+    }
     const videoUrl = question.videoUrl?.trim() ?? "";
     const audioUrl = question.audioUrl?.trim() ?? "";
     const answer = question.answer.trim();
@@ -1976,6 +2106,73 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
   if (loading) return <p className="text-brand-muted text-sm">Načítavam…</p>;
   if (!quiz) return <p className="text-red-500 text-sm">Kvíz sa nepodarilo načítať.</p>;
 
+  const bankColumn = (
+    <div className="flex flex-col gap-2 h-full min-h-0 min-w-0">
+      <div role="tablist" aria-label="Výber banky" className="grid grid-cols-2 gap-2 shrink-0">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={bankTab === "ordinary"}
+          onClick={() => setBankTab("ordinary")}
+          className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-2 py-2 text-xs sm:text-sm font-semibold ${
+            bankTab === "ordinary" ? "bg-brand-orange text-brand-btn-fg border-brand-orange" : "border-brand-border text-brand-muted hover:border-brand-orange"
+          }`}
+        >
+          <BookOpen className="w-4 h-4 shrink-0" />
+          Bežná banka
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={bankTab === "special"}
+          onClick={() => {
+            setBankTab("special");
+            void refreshSpecialBank();
+          }}
+          className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-2 py-2 text-xs sm:text-sm font-semibold ${
+            bankTab === "special" ? "bg-emerald-700 text-white border-emerald-700" : "border-emerald-600/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/10"
+          }`}
+        >
+          <Recycle className="w-4 h-4 shrink-0" />
+          Špeciálna banka ({specialItems.length})
+        </button>
+      </div>
+      <div className={bankTab === "ordinary" ? "flex-1 min-h-0" : "hidden"}>
+          <QuizQuestionBankPanel
+            roundQuestions={roundQuestions}
+            allQuizQuestions={questions}
+            usedBankQuestionIds={globalUsedBankQuestionIds}
+            usedQuestionBodies={usedQuestionBodies}
+            customBankQuestions={customBankQuestions}
+            musicBankTracks={musicBankTracks}
+            soundBankClips={soundBankClips}
+            videoBankClips={videoBankClips}
+            openRound={openRound}
+            onCustomBankChange={refreshCustomBank}
+            onMusicBankChange={refreshMusicBank}
+            onSoundBankChange={refreshSoundBank}
+            onVideoBankChange={refreshVideoBank}
+            onInsert={insertFromBank}
+            onInsertMusic={insertFromMusicBank}
+            onInsertSound={insertFromSoundBank}
+            onInsertVideo={insertFromVideoBank}
+          />
+      </div>
+      {bankTab === "special" && (
+        <div className="flex-1 min-h-0">
+          <SpecialBankPanel
+            items={specialItems}
+            loading={specialLoading}
+            loadError={specialError}
+            onReload={() => void refreshSpecialBank()}
+            onItemsChange={setSpecialItems}
+            insert={{ roundQuestions, openRound, inQuizIds: specialIdsInQuiz, onInsert: insertFromSpecialBank }}
+          />
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-w-0 max-w-full space-y-6">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -2098,6 +2295,25 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         </div>
       </div>
 
+      <div className="rounded-2xl border border-emerald-600/40 bg-emerald-600/5 px-4 py-3 flex flex-wrap items-center gap-3">
+        <Recycle className="w-5 h-5 text-emerald-600 shrink-0" />
+        <div className="min-w-[12rem] flex-1">
+          <p className="text-sm text-brand-text">Skopíruj otázky a ukážky do špeciálnej banky. Tento kvíz ostane bez zmeny.</p>
+          {specialNote?.at === "quiz" && (
+            <p role="status" className={`text-sm mt-1 ${specialNote.ok ? "text-green-600" : "text-red-500"}`}>{specialNote.text}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={copyingToSpecial}
+          onClick={() => void copyToSpecialBank(questions, "quiz")}
+          className="inline-flex items-center gap-2 rounded-full bg-emerald-700 text-white text-sm font-bold px-4 py-2.5 hover:bg-emerald-600 disabled:opacity-60"
+        >
+          <CopyPlus className="w-4 h-4" />
+          {copyingToSpecial ? "Kopírujem…" : "Celý kvíz do špeciálnej banky"}
+        </button>
+      </div>
+
       <QuizTagStats questions={questions} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0 max-w-full">
@@ -2163,6 +2379,19 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
               {roundLabels[openRound] ? ` — ${roundLabels[openRound]}` : ""}
             </h3>
             {roundNumbers.includes(openRound) && (
+              <div className="flex flex-wrap items-center gap-2">
+              {roundQuestions.some(isQuizQuestionFilled) && (
+                <button
+                  type="button"
+                  disabled={copyingToSpecial}
+                  onClick={() => void copyToSpecialBank(roundQuestions, "round")}
+                  title="Skopíruje otázky tohto kola do špeciálnej banky. V kvíze ostanú."
+                  className="text-sm font-semibold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-emerald-600/50 hover:bg-emerald-600/10 disabled:opacity-60"
+                >
+                  <CopyPlus className="w-4 h-4" />
+                  Kolo do špeciálnej banky
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void deleteRound(openRound)}
@@ -2171,8 +2400,12 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                 <Trash2 className="w-4 h-4" />
                 Zmazať kolo
               </button>
+              </div>
             )}
           </div>
+          {specialNote?.at === "round" && (
+            <p role="status" className={`text-sm ${specialNote.ok ? "text-green-600" : "text-red-500"}`}>{specialNote.text}</p>
+          )}
 
           <div className="space-y-1">
         {roundQuestions.length === 0 && (
@@ -2219,7 +2452,7 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <button
                   type="button"
                   draggable
@@ -2233,8 +2466,25 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                 <span className="text-xs font-bold uppercase tracking-wider text-brand-orange-readable bg-brand-tint px-2.5 py-1 rounded-lg">
                   {`Otázka ${displayQuestionNumber(question)}`}
                 </span>
+                {isSpecialBankId(question.bankQuestionId) && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border border-emerald-600/40 text-emerald-700 dark:text-emerald-300">
+                    zo špeciálnej banky
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex flex-wrap items-center gap-1 min-w-0">
+                {isQuizQuestionFilled(question) && !isSpecialBankId(question.bankQuestionId) && (
+                  <button
+                    type="button"
+                    disabled={copyingToSpecial}
+                    onClick={() => void copyToSpecialBank([question], question.id, true)}
+                    className="px-2.5 py-1.5 rounded-lg border border-emerald-600/50 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/10 inline-flex items-center gap-1 transition-colors disabled:opacity-60"
+                    title="Skopíruje otázku do špeciálnej banky. V tomto kvíze ostane."
+                  >
+                    {specialCopyByQuestion.has(question.id) ? <Check className="w-3.5 h-3.5" /> : <CopyPlus className="w-3.5 h-3.5" />}
+                    {specialCopyByQuestion.has(question.id) ? "V špeciálnej banke" : "Do špeciálnej banky"}
+                  </button>
+                )}
                 {(question.bankQuestionId ||
                   (question.kind === "normal" && question.body.trim() && question.answer.trim())) && (
                   <button
@@ -2245,7 +2495,11 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                         : saveOwnQuestionToBank(question.id)
                     }
                     className="px-2.5 py-1.5 rounded-lg border border-brand-border text-xs font-semibold text-brand-muted hover:text-brand-orange-readable hover:border-brand-orange inline-flex items-center gap-1 transition-colors"
-                    title="Prehodí otázku do banky a z tohto kvízu ju vymaže"
+                    title={
+                      isSpecialBankId(question.bankQuestionId)
+                        ? "Vyberie otázku z tohto kvízu. V špeciálnej banke ostane."
+                        : "Prehodí otázku do banky a z tohto kvízu ju vymaže"
+                    }
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Vrátiť do banky
@@ -2279,6 +2533,9 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
                 </button>
               </div>
             </div>
+            {specialNote?.at === question.id && (
+              <p role="status" className={`text-xs ${specialNote.ok ? "text-green-600" : "text-red-500"}`}>{specialNote.text}</p>
+            )}
             <div>
               <label className="label">Text otázky</label>
               <textarea
@@ -2943,47 +3200,11 @@ export default function QuizLibraryEditor({ quizId, initialQuiz = null }: Props)
         </div>
 
         <div className="min-w-0 max-w-full hidden lg:block lg:sticky lg:top-24 lg:self-start lg:z-20 lg:h-[calc(100vh-7rem)]">
-          <QuizQuestionBankPanel
-            roundQuestions={roundQuestions}
-            allQuizQuestions={questions}
-            usedBankQuestionIds={globalUsedBankQuestionIds}
-            usedQuestionBodies={usedQuestionBodies}
-            customBankQuestions={customBankQuestions}
-            musicBankTracks={musicBankTracks}
-            soundBankClips={soundBankClips}
-            videoBankClips={videoBankClips}
-            openRound={openRound}
-            onCustomBankChange={refreshCustomBank}
-            onMusicBankChange={refreshMusicBank}
-            onSoundBankChange={refreshSoundBank}
-            onVideoBankChange={refreshVideoBank}
-            onInsert={insertFromBank}
-            onInsertMusic={insertFromMusicBank}
-            onInsertSound={insertFromSoundBank}
-            onInsertVideo={insertFromVideoBank}
-          />
+          {bankColumn}
         </div>
 
         <div className="min-w-0 max-w-full lg:hidden">
-          <QuizQuestionBankPanel
-            roundQuestions={roundQuestions}
-            allQuizQuestions={questions}
-            usedBankQuestionIds={globalUsedBankQuestionIds}
-            usedQuestionBodies={usedQuestionBodies}
-            customBankQuestions={customBankQuestions}
-            musicBankTracks={musicBankTracks}
-            soundBankClips={soundBankClips}
-            videoBankClips={videoBankClips}
-            openRound={openRound}
-            onCustomBankChange={refreshCustomBank}
-            onMusicBankChange={refreshMusicBank}
-            onSoundBankChange={refreshSoundBank}
-            onVideoBankChange={refreshVideoBank}
-            onInsert={insertFromBank}
-            onInsertMusic={insertFromMusicBank}
-            onInsertSound={insertFromSoundBank}
-            onInsertVideo={insertFromVideoBank}
-          />
+          {bankColumn}
         </div>
       </div>
       {answerKeyOpen ? (
