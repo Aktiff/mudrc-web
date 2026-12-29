@@ -46,6 +46,7 @@ src/data/seat-plans.local.json
 src/data/pay-bookings.local.json
 src/data/used-question-tags.local.json
 src/data/moderator-grants.local.json
+src/data/special-bank.local.json
 .upload-parts/
 hosting/media.mudrc.sk/media-config.php
 hosting/media.mudrc.sk/labels.data.php

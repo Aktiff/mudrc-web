@@ -6,6 +6,7 @@ import {
   renumberQuizQuestionGroups,
 } from "@/lib/quiz-template";
 import { normalizeMatchColumn, normalizeQuestionOptions, parseEmbeddedOptions } from "@/lib/quiz-question-options";
+import { isSpecialBankId } from "@/lib/special-bank-id";
 import { normalizeTags } from "@/lib/quiz-question-tags";
 import { teamKey } from "@/lib/poll";
 import { describeQuizConflicts, type TeamLinkRecord } from "@/lib/team-links";
@@ -207,7 +208,7 @@ function videoPlacementFromInput(input: Partial<QuizQuestionItem>): Pick<
   };
 }
 
-function normalizeQuestion(input: Partial<QuizQuestionItem>): QuizQuestionItem | null {
+export function normalizeQuestion(input: Partial<QuizQuestionItem>): QuizQuestionItem | null {
   const id = typeof input.id === "string" ? input.id.trim() : "";
   const roundNumber = Number(input.roundNumber);
   const questionNumber = Number(input.questionNumber);
@@ -434,11 +435,11 @@ export function findFirstEmptyQuestionSlot(questions: QuizQuestionItem[]): QuizQ
 export function collectUsedBankQuestionIdsFromQuiz(quiz: QuizLibraryItem): string[] {
   const live = new Set<string>();
   for (const question of quiz.questions ?? []) {
-    if (question.bankQuestionId) live.add(question.bankQuestionId);
+    if (question.bankQuestionId && !isSpecialBankId(question.bankQuestionId)) live.add(question.bankQuestionId);
   }
   const ids = new Set<string>(live);
   for (const id of quiz.usedBankQuestionIds ?? []) {
-    if (!id) continue;
+    if (!id || isSpecialBankId(id)) continue;
     if (isMusicBankId(id) && !live.has(id)) continue;
     ids.add(id);
   }
@@ -488,7 +489,7 @@ export function collectUsedQuestionBodyKeys(
   const keys = new Set<string>();
   for (const quiz of quizzes) {
     for (const question of quiz.questions ?? []) {
-      if (!question.bankQuestionId) continue;
+      if (!question.bankQuestionId || isSpecialBankId(question.bankQuestionId)) continue;
       const body = quizQuestionBodyKey(question.body);
       if (!body || GENERIC_MEDIA_QUESTION_BODIES.has(body)) continue;
       keys.add(`${body}\n${quizQuestionAnswerKey(question.answer)}`);

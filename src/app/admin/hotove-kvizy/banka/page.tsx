@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BookOpen, ChevronLeft } from "lucide-react";
+import { BookOpen, ChevronLeft, Recycle } from "lucide-react";
 import CustomBankQuestionForm from "@/components/CustomBankQuestionForm";
 import type { CustomBankQuestion } from "@/lib/quiz-custom-bank";
 import MusicBankQuestionForm from "@/components/MusicBankQuestionForm";
@@ -50,16 +50,23 @@ export default function HotoveKvizyBankaPage() {
         Späť na kvízy
       </Link>
 
-      <div className="flex items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4">
         <div className="w-11 h-11 rounded-xl bg-brand-tint flex items-center justify-center shrink-0">
           <BookOpen className="w-5 h-5 text-brand-orange" />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-56">
           <h1 className="font-display text-4xl text-brand-text tracking-wide mb-1">Banka otázok</h1>
           <p className="text-brand-muted text-sm leading-relaxed max-w-3xl">
             Vľavo pridávaš otázky a médiá, vpravo prehľad a úpravy. V editore kvízu vkladáš z banky do slotov.
           </p>
         </div>
+        <Link
+          href="/admin/hotove-kvizy/specialna-banka"
+          className="inline-flex items-center gap-2 rounded-full border border-emerald-600/60 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-600/10 text-sm py-2.5 px-5"
+        >
+          <Recycle className="w-4 h-4" />
+          Špeciálna banka
+        </Link>
       </div>
 
       {msg && (

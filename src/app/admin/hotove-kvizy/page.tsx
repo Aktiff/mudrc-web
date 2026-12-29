@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BookOpen, ShieldCheck } from "lucide-react";
+import { BookOpen, Recycle, ShieldCheck } from "lucide-react";
 import HotoveKvizyList from "@/components/HotoveKvizyList";
 import { getServerAdminContext } from "@/lib/admin-session-server";
 import { readModeratorQuizGrants } from "@/lib/moderator-grants";
@@ -41,6 +41,13 @@ export default async function HotoveKvizyPage() {
             >
               <ShieldCheck className="w-4 h-4" />
               Moderátori
+            </Link>
+            <Link
+              href="/admin/hotove-kvizy/specialna-banka"
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-600/60 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-600/10 text-sm py-2.5 px-5"
+            >
+              <Recycle className="w-4 h-4" />
+              Špeciálna banka
             </Link>
             <Link
               href="/admin/hotove-kvizy/banka"

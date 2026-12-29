@@ -253,6 +253,21 @@ export async function readLatestAppStorageBlob<T>(name: string): Promise<T | nul
   return readAppStorageBlob<T>(name);
 }
 
+/** Najnovšia verzia. Chyba čítania sa vyhodí, aby ďalší zápis neprepísal dáta prázdnym stavom. */
+export async function readLatestAppStorageBlobStrict<T>(name: string): Promise<T | null> {
+  if (!hasBlobStorage()) return null;
+  const remembered = freshPayloads.get(name);
+  const latest = await latestVersion(name);
+  if (remembered?.key && (!latest || latest.pathname.localeCompare(remembered.key) <= 0)) {
+    return remembered.data as T;
+  }
+  if (!latest) return null;
+  const data = await readListed<T>(latest);
+  if (data === null) throw new Error(`Úložisko ${name} sa nepodarilo načítať.`);
+  rememberPayload(name, data, latest.pathname);
+  return data;
+}
+
 export async function readAppStorageBlob<T>(name: string): Promise<T | null> {
   try {
     const current = await readAppStorageCurrent<T>(name);
