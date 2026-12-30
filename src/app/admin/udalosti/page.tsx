@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus, Calendar, ChevronRight } from "lucide-react";
 import EventPromoChecks from "@/components/admin/EventPromoChecks";
 import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton";
+import VenuePosterButton from "@/components/admin/VenuePosterButton";
 import { formatEventDateLabel, sortEventsForAdminOverview, type QuizEvent } from "@/lib/data";
 import { isExternalEvent, isValidStoredEvent } from "@/lib/event-normalize";
 import { getPollActiveFlagsBySlug } from "@/lib/poll-storage";
@@ -166,6 +167,18 @@ export default async function AdminUdalostitPage() {
             </div>
             {!isModerator && (
               <div className="mt-4 sm:pl-[3.75rem] space-y-3">
+                <VenuePosterButton
+                  event={{
+                    slug: e.slug,
+                    venue: e.venue,
+                    city: e.city,
+                    address: e.address,
+                    date: e.date,
+                    time: e.time,
+                    entryFee: e.entryFee,
+                    quizType: e.quizType,
+                  }}
+                />
                 <FacebookEventPostButton slug={e.slug} />
                 <EventPromoChecks event={e} />
               </div>

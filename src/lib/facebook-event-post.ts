@@ -6,7 +6,7 @@ import { absoluteUrl } from "@/lib/site-url";
 /** Verejné číslo z webu (tel:+421951457439), vo formáte z príspevkov na stránke. */
 export const MUDRC_PUBLIC_PHONE = "0951 457 439";
 
-const SK_MONTHS_GENITIVE = [
+export const SK_MONTHS_GENITIVE = [
   "januára",
   "februára",
   "marca",
