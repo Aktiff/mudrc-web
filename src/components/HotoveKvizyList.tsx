@@ -19,6 +19,9 @@ type QuizListItem = QuizLibraryItem & {
   filledCount?: number;
 };
 
+const ACTION =
+  "inline-flex items-center justify-center gap-2 text-sm font-semibold text-center leading-tight px-3 py-2 min-h-[40px] rounded-xl 2xl:whitespace-nowrap";
+
 type Props = {
   role?: AdminRole;
   username?: string;
@@ -270,7 +273,7 @@ export default function HotoveKvizyList({
           return (
             <div
               key={quiz.id}
-              className="bg-brand-card rounded-2xl border border-brand-border px-6 py-5 flex flex-col sm:flex-row sm:items-center gap-4 sm:justify-between"
+              className="bg-brand-card rounded-2xl border border-brand-border px-4 sm:px-6 py-5 flex flex-col gap-4 min-[1880px]:flex-row min-[1880px]:items-center min-[1880px]:justify-between"
             >
               <div className="flex items-start gap-4 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-brand-tint flex items-center justify-center shrink-0">
@@ -330,11 +333,15 @@ export default function HotoveKvizyList({
                   )}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div
+                className={`grid grid-cols-2 md:grid-cols-3 gap-2 2xl:flex 2xl:items-center min-[1880px]:shrink-0 ${
+                  isModerator ? "xl:grid-cols-5" : "xl:grid-cols-4"
+                }`}
+              >
                 {!isModerator && (
                   <a
                     href={`/admin/hotove-kvizy/${quiz.id}`}
-                    className="inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors"
+                    className={`${ACTION} border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors`}
                   >
                     <Pencil className="w-4 h-4" />
                     Otvoriť
@@ -344,7 +351,7 @@ export default function HotoveKvizyList({
                   type="button"
                   onClick={() => void openAnswers(quiz)}
                   disabled={answerKeyQuizId === quiz.id}
-                  className="inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors disabled:opacity-50"
+                  className={`${ACTION} border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors disabled:opacity-50`}
                 >
                   {answerKeyQuizId === quiz.id ? "Načítavam…" : "Správne odpovede"}
                 </button>
@@ -353,7 +360,7 @@ export default function HotoveKvizyList({
                   onClick={() => void exportPdf(quiz)}
                   disabled={pdfQuizId === quiz.id}
                   title="Stiahne celý kvíz ako PDF, v ktorom sa otázky nedajú označiť ani skopírovať"
-                  className="inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors disabled:opacity-50"
+                  className={`${ACTION} border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors disabled:opacity-50`}
                 >
                   {pdfQuizId === quiz.id ? "Pripravujem PDF…" : "PDF"}
                 </button>
@@ -362,7 +369,7 @@ export default function HotoveKvizyList({
                     key={device}
                     href={quizPresentationHref(quiz.id, { device })}
                     aria-disabled={!quiz.questions?.length}
-                    className={`inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl transition-colors ${
+                    className={`${ACTION} transition-colors ${
                       quiz.questions?.length
                         ? "bg-brand-orange text-brand-btn-fg hover:opacity-90"
                         : "bg-brand-surface text-brand-muted border border-brand-border pointer-events-none opacity-60"
@@ -375,7 +382,7 @@ export default function HotoveKvizyList({
                 {quiz.questions?.length ? (
                   <OfflinePresentationDownloadButton
                     quizId={quiz.id}
-                    className="inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors disabled:opacity-50"
+                    className={`${ACTION} border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors disabled:opacity-50`}
                   />
                 ) : null}
                 {!isModerator && (
@@ -384,7 +391,7 @@ export default function HotoveKvizyList({
                       type="button"
                       onClick={() => renameQuiz(quiz)}
                       disabled={actionQuizId === quiz.id}
-                      className="inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors disabled:opacity-50"
+                      className={`${ACTION} border border-brand-border text-brand-text hover:border-brand-orange hover:text-brand-orange-readable transition-colors disabled:opacity-50`}
                     >
                       Premenovať
                     </button>
@@ -392,7 +399,7 @@ export default function HotoveKvizyList({
                       type="button"
                       onClick={() => deleteQuiz(quiz)}
                       disabled={actionQuizId === quiz.id}
-                      className="inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-50"
+                      className={`${ACTION} border border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-50`}
                     >
                       <Trash2 className="w-4 h-4" />
                       Vymazať
