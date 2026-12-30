@@ -70,7 +70,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await updateEvents((events) => [...events, newEvent]);
+    await updateEvents((events) => {
+      if (events.some((event) => event.slug === newEvent.slug)) {
+        throw new Error(`Udalosť so slug „${newEvent.slug}“ už existuje.`);
+      }
+      return [...events, newEvent];
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Chyba pri ukladaní udalosti.";
     return NextResponse.json({ error: message }, { status: 500 });

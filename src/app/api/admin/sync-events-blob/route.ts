@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readAllEventsRaw, persistEvents, shouldWriteBlob } from "@/lib/storage";
+import { readAllEventsRaw, shouldWriteBlob, updateEvents } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export async function POST() {
     if (!events.length) {
       return NextResponse.json({ ok: false, error: "Žiadne udalosti na synchronizáciu." }, { status: 400 });
     }
-    await persistEvents(events);
+    await updateEvents((current) => current);
     return NextResponse.json(
       { ok: true, eventCount: events.length, slugs: events.map((e) => e.slug) },
       { headers: { "Cache-Control": "no-store" } }

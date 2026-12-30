@@ -398,13 +398,6 @@ async function loadLegacyEventsFromBlob(): Promise<QuizEvent[] | null> {
   return Array.from(bySlug.values());
 }
 
-async function latestEventsVersion(): Promise<{ pathname: string; uploadedAt: number; url: string } | null> {
-  const blobs = await listBlobsByPrefix(EVENTS_VERSION_PREFIX);
-  if (!blobs.length) return null;
-  blobs.sort((a, b) => b.uploadedAt - a.uploadedAt || b.pathname.localeCompare(a.pathname));
-  return blobs[0];
-}
-
 /** Nový súbor pri každom zápise. Prepísaná cesta ostáva v cache a po refreshi vráti starý checklist. */
 async function readPointedJson<T>(pointer: { pathname?: string; url?: string }, label: string): Promise<T | null> {
   const targets = [pointer.pathname, pointer.url].filter((value): value is string => Boolean(value));
@@ -442,98 +435,180 @@ type EventsSnapshot = {
   pathname?: string;
   url?: string;
   savedAt?: number;
+  /** Verzia, z ktorej tento zápis vychádzal. */
+  base?: string;
 };
 
-function recentEventsPrefix(): string {
-  return `${EVENTS_VERSION_PREFIX}${String(Date.now()).slice(0, 4)}`;
+type EventsBase = {
+  events: QuizEvent[];
+  /** Súbor verzie, z ktorého sa vychádza. Prázdne = lokálny súbor alebo staré úložisko. */
+  pathname?: string;
+  /** Verzie, ktoré už boli v zozname pri čítaní. */
+  known: Set<string>;
+};
+
+const EVENTS_UNAVAILABLE = "Udalosti sa nepodarilo načítať z úložiska, preto sa nič neuložilo. Skús to o chvíľu znova.";
+
+function eventsVersionStamp(pathname: string): number {
+  const match = pathname.slice(EVENTS_VERSION_PREFIX.length).match(/^(\d{13})-/);
+  return match ? Number(match[1]) : 0;
 }
 
-async function newestEventsSnapshot(): Promise<{ events: QuizEvent[]; savedAt: number } | null> {
-  const versions = await listRegistrationVersions(recentEventsPrefix());
-  if (!versions?.length) return null;
-  versions.sort((a, b) => b.uploadedAt - a.uploadedAt || b.pathname.localeCompare(a.pathname));
-  for (const blob of versions.slice(0, 3)) {
+/** Zoznam ide z API, nie z CDN, preto v ňom nová verzia je hneď. `null` = zoznam sa nepodarilo načítať. */
+async function listEventVersions(): Promise<BlobVersion[] | null> {
+  const versions = await listRegistrationVersions(EVENTS_VERSION_PREFIX);
+  if (!versions) return null;
+  return versions.sort(
+    (a, b) =>
+      eventsVersionStamp(b.pathname) - eventsVersionStamp(a.pathname) ||
+      b.uploadedAt - a.uploadedAt ||
+      b.pathname.localeCompare(a.pathname)
+  );
+}
+
+async function readEventsVersion(blob: { pathname: string; url: string }): Promise<EventsSnapshot | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await sleep(200 * attempt);
     try {
-      const data = await readListedBlobJson<EventsSnapshot>(blob);
-      if (data && Array.isArray(data.events)) {
-        return {
-          events: data.events,
-          savedAt: typeof data.savedAt === "number" ? data.savedAt : blob.uploadedAt,
-        };
-      }
+      const data = await fetchBlobJson<EventsSnapshot>(blob.url || blob.pathname, blob.pathname);
+      if (data && Array.isArray(data.events)) return data;
     } catch {
-      /* ďalší súbor */
+      /* nový súbor ešte nemusí byť na prvý pokus čitateľný */
     }
   }
   return null;
 }
 
-async function currentEventsSnapshot(): Promise<{ events: QuizEvent[]; savedAt: number } | null> {
-  const current = await readBlobUrlUncached<EventsSnapshot>(EVENTS_CURRENT_KEY);
-  if (!current) return null;
-  if (Array.isArray(current.events)) {
-    return { events: current.events, savedAt: typeof current.savedAt === "number" ? current.savedAt : 0 };
+async function newestEventsSnapshot(): Promise<QuizEvent[] | null> {
+  const versions = await listEventVersions();
+  for (const blob of versions?.slice(0, 3) ?? []) {
+    const data = await readEventsVersion(blob);
+    if (data?.events) return data.events;
   }
-  const target = current.pathname || current.url;
-  if (!target) return null;
-  const pointed = await readBlobUrlUncached<EventsSnapshot>(target);
-  if (!pointed || !Array.isArray(pointed.events)) return null;
-  const savedAt =
-    typeof current.savedAt === "number"
-      ? current.savedAt
-      : typeof pointed.savedAt === "number"
-        ? pointed.savedAt
-        : 0;
-  return { events: pointed.events, savedAt };
+  return null;
+}
+
+function plainEtag(etag: string | undefined): string {
+  return (etag ?? "").replace(/^W\//, "").replace(/"/g, "");
+}
+
+async function currentEventsEtag(): Promise<string> {
+  const meta = await head(EVENTS_CURRENT_KEY, { abortSignal: AbortSignal.timeout(8000), ...blobAuthOptions() });
+  return plainEtag(meta.etag);
+}
+
+/**
+ * CDN vracia prepísaný current.json ešte do 60 sekúnd v starej verzii a parameter v adrese ignoruje.
+ * Pravý ETag dáva len head() z API, preto sa telo s iným ETagom berie ako zastarané.
+ */
+async function currentEventsSnapshot(): Promise<{ events: QuizEvent[]; etag: string; stale: boolean } | null> {
+  const [etag, result] = await Promise.all([
+    currentEventsEtag().catch(() => ""),
+    get(EVENTS_CURRENT_KEY, {
+      access: blobStoreAccess(),
+      abortSignal: AbortSignal.timeout(8000),
+      ...blobAuthOptions(),
+    }),
+  ]);
+  if (!result || result.statusCode !== 200 || !result.stream) return null;
+  const pointer = JSON.parse(await new Response(result.stream).text()) as EventsSnapshot;
+  const stale = !etag || plainEtag(result.blob.etag) !== etag;
+  if (Array.isArray(pointer.events)) return { events: pointer.events, etag, stale };
+  if (!pointer.pathname) return null;
+  const pointed = await readEventsVersion({ pathname: pointer.pathname, url: pointer.url ?? "" });
+  return pointed?.events ? { events: pointed.events, etag, stale } : null;
 }
 
 const PUBLIC_EVENTS_TTL_MS = 20_000;
 
 /**
- * Verejné čítanie ide cez current pointer (jeden get).
- * Zoznam verzií ostáva len ako záloha, keď pointer chýba.
+ * Čítanie ide cez current pointer. Zoznam verzií sa načíta len vtedy, keď pointer chýba
+ * alebo je z CDN zastaraný, teda najviac minútu po uložení.
  */
 async function readEventsPointer(): Promise<QuizEvent[] | null> {
-  try {
-    const fromCurrent = await currentEventsSnapshot().catch(() => null);
-    if (fromCurrent?.events) {
-      rememberPointed(EVENTS_CURRENT_KEY, fromCurrent.events);
-      return fromCurrent.events;
-    }
-    const fromVersion = await newestEventsSnapshot().catch(() => null);
-    if (fromVersion?.events) {
-      rememberPointed(EVENTS_CURRENT_KEY, fromVersion.events);
-      return fromVersion.events;
-    }
-  } catch (error) {
-    console.error("events pointer read failed:", error);
+  const fromCurrent = await currentEventsSnapshot().catch((error) => {
+    if (!isBlobNotFound(error)) console.error("events pointer read failed:", error);
+    return null;
+  });
+  const events =
+    fromCurrent && !fromCurrent.stale ? fromCurrent.events : (await newestEventsSnapshot()) ?? fromCurrent?.events;
+  if (events) {
+    rememberPointed(EVENTS_CURRENT_KEY, events);
+    return events;
   }
   return recallPointed<QuizEvent[]>(EVENTS_CURRENT_KEY, 10 * 60_000) ?? null;
 }
 
-async function loadVersionedEvents(): Promise<QuizEvent[] | null> {
-  const fromPointer = await readEventsPointer();
-  if (fromPointer) return fromPointer;
+/**
+ * Základ pre zápis. Zápis prepíše celý zoznam, takže zo zastaraného základu by zmizol
+ * práve pridaný podnik. Preto vždy najnovšia verzia zo zoznamu, inak radšej chyba.
+ */
+async function loadEventsBaseForWrite(): Promise<EventsBase> {
+  if (!shouldReadBlob()) return { events: splitQuizTypes(readBundledSeedEvents()), known: new Set() };
+  const versions = await listEventVersions();
+  if (!versions) throw new Error(EVENTS_UNAVAILABLE);
+  const known = new Set(versions.map((blob) => blob.pathname));
+  if (!versions.length) return { events: splitQuizTypes(await loadEventsFromFallbackSources()), known };
+  const newest = await readEventsVersion(versions[0]);
+  if (!newest?.events) throw new Error(EVENTS_UNAVAILABLE);
+  return { events: splitQuizTypes(newest.events), pathname: versions[0].pathname, known };
+}
 
-  const latest = await latestEventsVersion();
-  if (!latest) return null;
+function splitQuizTypes(events: QuizEvent[]): QuizEvent[] {
+  return events.map((event) => {
+    const next = splitVenueQuizType(event.venue, event.quizType);
+    if (next.venue === (event.venue ?? "").trim() && next.quizType === (event.quizType ?? "").trim()) return event;
+    return { ...event, venue: next.venue, quizType: next.quizType || event.quizType };
+  });
+}
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const data = await fetchBlobJson<{ events?: QuizEvent[] }>(latest.pathname, latest.pathname);
-      if (data && Array.isArray(data.events)) {
-        try {
-          await writeBlob(EVENTS_CURRENT_KEY, { pathname: latest.pathname, url: latest.url }, { cacheControlMaxAge: 0 });
-        } catch {
-          /* ďalšie čítanie ešte prejde zoznamom verzií */
-        }
-        return data.events;
-      }
-    } catch {
-      // nový súbor ešte nemusí byť na prvý pokus čitateľný
-    }
-    await sleep(200);
+let eventsWriteQueue: Promise<unknown> = Promise.resolve();
+
+/** Obsahuje najnovšia cudzia verzia aj náš zápis? Ide po reťazci `base` späť k našim súborom. */
+async function buildsOnOurs(newest: EventsSnapshot, foreign: BlobVersion[], ours: Set<string>): Promise<boolean> {
+  let snapshot: EventsSnapshot | null = newest;
+  for (let step = 0; snapshot?.base && step < 8; step++) {
+    const parent: string = snapshot.base;
+    if (ours.has(parent)) return true;
+    const blob = foreign.find((entry) => entry.pathname === parent);
+    snapshot = blob ? await readEventsVersion(blob) : null;
   }
+  return false;
+}
+
+/**
+ * Jediná cesta, ktorou sa mení zoznam udalostí. Ak medzitým uložil niekto iný z inej inštancie,
+ * zmena sa zopakuje nad jeho verziou, aby jeden zápis nezahodil druhý.
+ */
+async function changeEvents(change: (base: QuizEvent[]) => Promise<QuizEvent[]>): Promise<void> {
+  const run = async () => {
+    const ours = new Set<string>();
+    let base = await loadEventsBaseForWrite();
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const key = await persistEvents(await change(base.events), base.pathname);
+      if (!key) return;
+      ours.add(key);
+      const versions = await listEventVersions();
+      const foreign = (versions ?? []).filter((blob) => !base.known.has(blob.pathname) && !ours.has(blob.pathname));
+      const newest = foreign.length ? await readEventsVersion(foreign[0]) : null;
+      if (!newest?.events || (await buildsOnOurs(newest, foreign, ours))) return;
+      base = {
+        events: splitQuizTypes(newest.events),
+        pathname: foreign[0].pathname,
+        known: new Set((versions ?? []).map((blob) => blob.pathname)),
+      };
+    }
+  };
+  const result = eventsWriteQueue.then(run);
+  eventsWriteQueue = result.catch(() => undefined);
+  return result;
+}
+
+async function loadVersionedEvents(): Promise<QuizEvent[] | null> {
+  const events = await readEventsPointer();
+  if (events) return events;
+  const versions = await listEventVersions();
+  if (versions && !versions.length) return null;
   throw new Error("Udalosti sa nepodarilo načítať. Skús obnoviť stránku.");
 }
 
@@ -544,11 +619,11 @@ async function loadEventsFromBlobOptional(): Promise<QuizEvent[] | null> {
   return loadLegacyEventsFromBlob();
 }
 
-async function persistEventsBlob(events: QuizEvent[]): Promise<void> {
+async function persistEventsBlob(events: QuizEvent[], base?: string): Promise<string> {
   const prepared = events.map(eventForEventsKey);
   const savedAt = Date.now();
   const key = `${EVENTS_VERSION_PREFIX}${savedAt}-${randomUUID()}.json`;
-  const stored = await writeBlob(key, { events: prepared, savedAt });
+  const stored = await writeBlob(key, { events: prepared, savedAt, ...(base ? { base } : {}) });
   await writeBlob(
     EVENTS_CURRENT_KEY,
     { pathname: stored.pathname || key, url: stored.url, savedAt },
@@ -557,6 +632,7 @@ async function persistEventsBlob(events: QuizEvent[]): Promise<void> {
   rememberPointed(EVENTS_CURRENT_KEY, prepared);
   eventsMemory = null;
   void pruneEventsVersions(key);
+  return key;
 }
 
 async function pruneEventsVersions(keepKey: string): Promise<void> {
@@ -961,20 +1037,18 @@ async function loadEventsBase(): Promise<QuizEvent[]> {
   return loadEventsFromFallbackSources();
 }
 
-export async function persistEvents(events: QuizEvent[]): Promise<void> {
-  if (shouldWriteBlob()) {
-    await persistEventsBlob(events);
-    return;
-  }
+/** Vráti názov uloženej verzie. Lokálny súbor verzie nemá. */
+export async function persistEvents(events: QuizEvent[], base?: string): Promise<string | null> {
+  if (shouldWriteBlob()) return persistEventsBlob(events, base);
   if (isVercel) {
     throw new Error("Úložisko nie je dostupné. Vo Verceli nastav BLOB_STORE_ID / token.");
   }
   writeLocalEvents(events);
+  eventsMemory = null;
+  return null;
 }
 
-let splittingVenueQuizType = false;
-
-let eventsMemory: { at: number; events: QuizEvent[] } | null = null;
+let eventsMemory: { at: number; etag: string; events: QuizEvent[] } | null = null;
 
 function recallEventsMemory(maxAgeMs: number): QuizEvent[] | null {
   if (!eventsMemory) return null;
@@ -983,33 +1057,21 @@ function recallEventsMemory(maxAgeMs: number): QuizEvent[] | null {
 }
 
 async function loadEvents(options?: { fresh?: boolean }): Promise<QuizEvent[]> {
+  const etag = shouldReadBlob() ? await currentEventsEtag().catch(() => "") : "";
   if (!options?.fresh) {
     const cached = recallEventsMemory(PUBLIC_EVENTS_TTL_MS);
-    if (cached) return cached;
+    // Inú verziu mohla medzitým uložiť iná inštancia servera.
+    if (cached && eventsMemory?.etag === etag) return cached;
   }
-  const base = await loadEventsBase();
-  const split = base.map((event) => {
-    const next = splitVenueQuizType(event.venue, event.quizType);
-    if (next.venue === event.venue.trim() && next.quizType === (event.quizType ?? "").trim()) return event;
-    return { ...event, venue: next.venue, quizType: next.quizType || event.quizType };
-  });
-  const changed = split.some((event, index) => event !== base[index]);
-  if (changed && !splittingVenueQuizType) {
-    splittingVenueQuizType = true;
-    try {
-      await persistEvents(split);
-    } finally {
-      splittingVenueQuizType = false;
-    }
-  }
+  const base = splitQuizTypes(await loadEventsBase());
   let quizzes: StoredQuiz[] = [];
   try {
     quizzes = await loadQuizzes();
   } catch (error) {
     console.error("loadQuizzes failed:", error);
   }
-  const enriched = enrichEventsWithQuizzes(changed ? split : base, quizzes);
-  eventsMemory = { at: Date.now(), events: enriched };
+  const enriched = enrichEventsWithQuizzes(base, quizzes);
+  eventsMemory = { at: Date.now(), etag, events: enriched };
   return enriched;
 }
 
@@ -1316,30 +1378,26 @@ export async function updateEvents(
   options?: WriteOptions
 ): Promise<{ events: QuizEvent[] }> {
   const quizzes = await loadQuizzes();
-  eventsMemory = null;
-  const base = await loadEventsBase();
-  const current = enrichEventsWithQuizzes(base, quizzes);
-  const nextEnriched = await mutator(structuredClone(current));
-  assertEventsNotRegressed(current, nextEnriched, options?.destructive);
+  let nextEnriched: QuizEvent[] = [];
 
-  const nextBySlug = new Map(nextEnriched.map((event) => [event.slug, event]));
-  let nextBase = base.map((stored) => {
-    const updated = nextBySlug.get(stored.slug);
-    return updated ? eventForEventsKey(updated) : stored;
+  await changeEvents(async (base) => {
+    const current = enrichEventsWithQuizzes(base, quizzes);
+    nextEnriched = await mutator(structuredClone(current));
+    assertEventsNotRegressed(current, nextEnriched, options?.destructive);
+
+    const nextBySlug = new Map(nextEnriched.map((event) => [event.slug, event]));
+    const nextBase = base.map((stored) => {
+      const updated = nextBySlug.get(stored.slug);
+      return updated ? eventForEventsKey(updated) : stored;
+    });
+    for (const event of nextEnriched) {
+      if (!base.some((stored) => stored.slug === event.slug)) {
+        nextBase.push(eventForEventsKey(event));
+      }
+    }
+    return options?.destructive ? nextBase.filter((event) => nextBySlug.has(event.slug)) : nextBase;
   });
 
-  for (const event of nextEnriched) {
-    if (!base.some((stored) => stored.slug === event.slug)) {
-      nextBase.push(eventForEventsKey(event));
-    }
-  }
-
-  if (options?.destructive) {
-    const keep = new Set(nextEnriched.map((event) => event.slug));
-    nextBase = nextBase.filter((event) => keep.has(event.slug));
-  }
-
-  await persistEvents(nextBase);
   return { events: nextEnriched };
 }
 
@@ -1349,8 +1407,9 @@ export async function patchEvent(
   patch: Partial<QuizEvent>,
   options?: { includeLeagueData?: boolean }
 ): Promise<QuizEvent> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const base = await loadEventsBase();
+  let saved: QuizEvent | undefined;
+
+  await changeEvents(async (base) => {
     const idx = base.findIndex((event) => event.slug === slug);
     if (idx === -1) throw new Error("NOT_FOUND");
 
@@ -1387,22 +1446,14 @@ export async function patchEvent(
       updated = { ...updated, registrationOpen: true };
     }
 
+    saved = eventForEventsKey(updated);
     const next = [...base];
-    next[idx] = eventForEventsKey(updated);
+    next[idx] = saved;
+    return next;
+  });
 
-    try {
-      await persistEvents(next);
-      const quizzes = await loadQuizzes();
-      const result = enrichEventsWithQuizzes(next, quizzes).find((event) => event.slug === slug);
-      if (!result) throw new Error("NOT_FOUND");
-      return { ...result, imageUrl: updated.imageUrl ?? result.imageUrl };
-    } catch (error) {
-      if (attempt === 4) throw error;
-      await sleep(400 * (attempt + 1));
-    }
-  }
-
-  throw new Error("PATCH_EVENT_FAILED");
+  if (!saved) throw new Error("PATCH_EVENT_FAILED");
+  return enrichEventsWithQuizzes([saved], await loadQuizzes())[0];
 }
 
 export function getSeedEvents(): QuizEvent[] {

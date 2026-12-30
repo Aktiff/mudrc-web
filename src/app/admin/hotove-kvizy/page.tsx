@@ -24,7 +24,7 @@ export default async function HotoveKvizyPage() {
 
   return (
     <div className="w-full">
-      <div className="mb-10 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5 sm:gap-6">
+      <div className="mb-8 xl:mb-10 flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5 xl:gap-6">
         <div className="min-w-0">
           <h1 className="font-display text-4xl text-brand-text tracking-wide mb-1">Kvízy</h1>
           <p className="text-brand-muted text-sm max-w-3xl leading-relaxed">
@@ -34,7 +34,7 @@ export default async function HotoveKvizyPage() {
           </p>
         </div>
         {!isModerator && (
-          <div className="flex flex-wrap items-center gap-3 shrink-0 self-start sm:mt-1">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 xl:shrink-0 xl:mt-1">
             <Link
               href="/admin/moderatori"
               className="btn-outline text-sm py-2.5 px-5 inline-flex items-center gap-2"

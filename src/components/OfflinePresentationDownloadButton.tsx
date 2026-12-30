@@ -73,7 +73,7 @@ export default function OfflinePresentationDownloadButton({
           "btn-outline text-sm py-2.5 px-4 inline-flex items-center gap-2 disabled:opacity-60"
         }
       >
-        <Download className="w-4 h-4" />
+        <Download className="w-4 h-4 shrink-0" />
         {busy ? busyLabel : label}
       </button>
       {error ? <span className="text-xs text-red-500 max-w-xs">{error}</span> : null}
