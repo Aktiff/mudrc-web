@@ -7,7 +7,7 @@ import { formatEuroAmount } from "@/lib/registration-utils";
 export type PosterEvent = Partial<
   Pick<
     QuizEvent,
-    "slug" | "venue" | "city" | "address" | "date" | "time" | "entryFee" | "quizType" | "minPlayers" | "maxPlayers"
+    "slug" | "venue" | "city" | "address" | "date" | "time" | "entryFee" | "quizType" | "minPlayers" | "maxPlayers" | "ownerPhone"
   >
 >;
 
@@ -77,6 +77,14 @@ export function posterFileName(event: PosterEvent): string {
       ].join("-")
     : slugifyEvent(clean(event.date));
   return `${["plagat", slugifyEvent(venue) || clean(event.slug), date].filter(Boolean).join("-")}.png`;
+}
+
+/** Sprievodný text k plagátu pre majiteľa podniku. */
+export function posterMessage(event: PosterEvent): string {
+  const { venue, date, time } = posterFields(event);
+  const when = [date, time].filter(Boolean).join(" o ");
+  const quiz = [venue, when].filter(Boolean).join(", ");
+  return `Dobrý deň, posielam plagát na kvíz${quiz ? `: ${quiz}` : ""}. Budem rád, ak ho u vás vyvesíte. Ďakujem, Mudrc kvíz`;
 }
 
 type Block = { height: number; draw: (top: number) => void };

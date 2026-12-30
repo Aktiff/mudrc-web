@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readEvents } from "@/lib/storage";
+import { toPublicEvent } from "@/lib/public-events";
 import { buildRegionMetadata } from "@/lib/seo";
 import { getRegion, getVisibleEventsByRegion, isRegionSlug } from "@/lib/regions";
 import QuizEventCards from "@/components/QuizEventCards";
@@ -22,7 +23,7 @@ export default async function RegionQuizzesPage({ params }: PageProps) {
   if (!isRegionSlug(params.region)) notFound();
   const region = getRegion(params.region)!;
   const { events } = await readEvents();
-  const visibleEvents = getVisibleEventsByRegion(events, params.region);
+  const visibleEvents = getVisibleEventsByRegion(events, params.region).map(toPublicEvent);
 
   return (
     <>

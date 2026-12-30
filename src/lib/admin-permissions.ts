@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { AdminSession } from "@/lib/admin-auth";
+import type { QuizEvent } from "@/lib/data";
 import { getAdminSessionFromRequest } from "@/lib/admin-session";
 import {
   moderatorCanAccessEvent,
@@ -24,6 +25,13 @@ export function requireOwnerSession(req: NextRequest): AdminSession | NextRespon
     return NextResponse.json({ error: "Nemáš oprávnenie na túto akciu." }, { status: 403 });
   }
   return session;
+}
+
+/** Moderátor nesmie dostať telefón majiteľa podniku. */
+export function eventForSession(session: AdminSession, event: QuizEvent): QuizEvent {
+  if (session.role === "owner") return event;
+  const { ownerPhone: _phone, ...rest } = event;
+  return rest;
 }
 
 export async function requireEventAccess(

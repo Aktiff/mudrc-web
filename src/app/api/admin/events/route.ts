@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { QuizEvent } from "@/lib/data";
-import { requireOwnerSession, requireAdminSession } from "@/lib/admin-permissions";
+import { eventForSession, requireOwnerSession, requireAdminSession } from "@/lib/admin-permissions";
 import { listGrantedEventSlugs } from "@/lib/moderator-grants";
 import { isExternalEvent, normalizeNewEvent } from "@/lib/event-normalize";
 import { eventPath } from "@/lib/regions";
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   let events: QuizEvent[] = data.events;
   if (session.role === "moderator") {
     const allowed = new Set(await listGrantedEventSlugs(session.username));
-    events = events.filter((event) => allowed.has(event.slug));
+    events = events.filter((event) => allowed.has(event.slug)).map((event) => eventForSession(session, event));
   }
 
   return NextResponse.json(
