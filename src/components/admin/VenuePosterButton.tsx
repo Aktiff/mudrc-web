@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { ImageDown, MessageCircle } from "lucide-react";
 import { parseSkEventDateTime } from "@/lib/data";
 import { toSmsNumber } from "@/lib/sms-number";
-import { posterFields, posterFileName, posterMessage, renderPosterPng, type PosterEvent } from "@/lib/venue-poster";
+import { posterFields, posterFileName, renderPosterPng, type PosterEvent } from "@/lib/venue-poster";
 import { formatTeamPhone } from "@/lib/venue-team-contact";
 
 type Props = { event: PosterEvent; disabled?: boolean };
@@ -41,13 +41,13 @@ async function copyImage(image: Promise<Blob>): Promise<boolean> {
 export default function VenuePosterButton({ event, disabled = false }: Props) {
   const [busy, setBusy] = useState<"download" | "whatsapp" | null>(null);
   const [note, setNote] = useState("");
-  const [chatUrl, setChatUrl] = useState("");
+  const [chatLink, setChatLink] = useState<{ href: string; label: string } | null>(null);
   const readyFile = useRef<{ key: string; file: File } | null>(null);
 
   async function run(kind: "download" | "whatsapp", action: () => Promise<string[]>) {
     setBusy(kind);
     setNote("");
-    setChatUrl("");
+    setChatLink(null);
     try {
       const messages = await action();
       setNote([...messages, pastDateNote(event.date)].filter(Boolean).join(" "));
@@ -76,8 +76,8 @@ export default function VenuePosterButton({ event, disabled = false }: Props) {
     }
 
     const contact = formatTeamPhone(phone);
-    const text = posterMessage(event);
-    const chat = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+    // Priamo do aplikácie: wa.me by najprv otvoril medzistránku api.whatsapp.com.
+    const appChat = `whatsapp://send?phone=${number}`;
     const onPhone = window.matchMedia("(pointer: coarse)").matches;
     const name = posterFileName(event);
     const key = JSON.stringify([name, posterFields(event)]);
@@ -92,9 +92,9 @@ export default function VenuePosterButton({ event, disabled = false }: Props) {
       if (navigator.canShare?.({ files: [file] })) {
         setNote(`V zdieľaní vyber WhatsApp a kontakt ${contact}.`);
         try {
-          await navigator.share({ files: [file], text });
+          await navigator.share({ files: [file] });
           readyFile.current = null;
-          setChatUrl(chat);
+          setChatLink({ href: appChat, label: "Otvoriť chat" });
           return [`Skontroluj, či plagát odišiel na ${contact}.`];
         } catch (error) {
           const reason = error instanceof DOMException ? error.name : "";
@@ -111,14 +111,16 @@ export default function VenuePosterButton({ event, disabled = false }: Props) {
     downloadBlob(blob, name);
     // Kopírovanie funguje len v aktívnom okne, preto musí skončiť skôr, než sa otvorí WhatsApp.
     const copied = copying ? await copying : false;
-    const opened = window.open(chat, "_blank");
-    if (opened) opened.opener = null;
-    setChatUrl(chat);
+    window.location.href = appChat;
+    if (!onPhone) {
+      setChatLink({
+        href: `https://web.whatsapp.com/send?phone=${number}`,
+        label: "Nemáš aplikáciu? Pokračuj vo WhatsApp Web",
+      });
+    }
     return [
-      opened ? `WhatsApp je otvorený na ${contact}.` : `Prehliadač zablokoval nové okno. Otvor chat s ${contact} odkazom.`,
-      copied
-        ? "Plagát vlož cez Ctrl+V (na Macu Cmd+V) a odošli."
-        : "Prilož stiahnutý plagát a odošli.",
+      `Vo WhatsAppe sa otvorí chat s ${contact}.`,
+      copied ? "Plagát vlož cez Ctrl+V (na Macu Cmd+V) a odošli." : "Prilož stiahnutý plagát a odošli.",
     ];
   }
 
@@ -142,12 +144,12 @@ export default function VenuePosterButton({ event, disabled = false }: Props) {
         <MessageCircle className="w-4 h-4" />
         {busy === "whatsapp" ? "Pripravujem plagát…" : "Poslať cez WhatsApp"}
       </button>
-      {(note || chatUrl) && (
+      {(note || chatLink) && (
         <p role="status" className="text-sm text-amber-700 dark:text-amber-300 min-w-0">
           {note}{" "}
-          {chatUrl && (
-            <a href={chatUrl} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
-              Otvoriť chat
+          {chatLink && (
+            <a href={chatLink.href} className="font-semibold underline">
+              {chatLink.label}
             </a>
           )}
         </p>

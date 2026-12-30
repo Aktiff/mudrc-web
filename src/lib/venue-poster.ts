@@ -79,14 +79,6 @@ export function posterFileName(event: PosterEvent): string {
   return `${["plagat", slugifyEvent(venue) || clean(event.slug), date].filter(Boolean).join("-")}.png`;
 }
 
-/** Sprievodný text k plagátu pre majiteľa podniku. */
-export function posterMessage(event: PosterEvent): string {
-  const { venue, date, time } = posterFields(event);
-  const when = [date, time].filter(Boolean).join(" o ");
-  const quiz = [venue, when].filter(Boolean).join(", ");
-  return `Dobrý deň, posielam plagát na kvíz${quiz ? `: ${quiz}` : ""}. Budem rád, ak ho u vás vyvesíte. Ďakujem, Mudrc kvíz`;
-}
-
 type Block = { height: number; draw: (top: number) => void };
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
