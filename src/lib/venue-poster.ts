@@ -5,7 +5,10 @@ import { quizTypeOrDefault, splitVenueQuizType } from "@/lib/quiz-type";
 import { formatEuroAmount } from "@/lib/registration-utils";
 
 export type PosterEvent = Partial<
-  Pick<QuizEvent, "slug" | "venue" | "city" | "address" | "date" | "time" | "entryFee" | "quizType">
+  Pick<
+    QuizEvent,
+    "slug" | "venue" | "city" | "address" | "date" | "time" | "entryFee" | "quizType" | "minPlayers" | "maxPlayers"
+  >
 >;
 
 /** Prázdny text = riadok sa na plagát nedá. */
@@ -14,6 +17,7 @@ export type PosterFields = {
   date: string;
   time: string;
   fee: string;
+  teamSize: string;
   venue: string;
   address: string;
 };
@@ -32,8 +36,16 @@ const clean = (value: unknown) => String(value ?? "").trim();
 function posterDate(raw: string): string {
   const parsed = parseSkEventDateTime(raw);
   if (!parsed) return raw;
-  const day = `${parsed.getDate()}. ${SK_MONTHS_GENITIVE[parsed.getMonth()]} ${parsed.getFullYear()}`;
+  const day = `${parsed.getDate()}. ${SK_MONTHS_GENITIVE[parsed.getMonth()]}`;
   return [formatSkWeekday(raw), day].filter(Boolean).join(" ");
+}
+
+function posterTeamSize(event: PosterEvent): string {
+  const min = Number(event.minPlayers) || 0;
+  const max = Number(event.maxPlayers) || 0;
+  if (min > 0 && max > 0) return min === max ? String(max) : `${min} – ${max}`;
+  if (max > 0) return `max. ${max}`;
+  return min > 0 ? `min. ${min}` : "";
 }
 
 export function posterFields(event: PosterEvent): PosterFields {
@@ -48,6 +60,7 @@ export function posterFields(event: PosterEvent): PosterFields {
     time: clean(event.time),
     // Nevyplnené vstupné sa ukladá ako 0, preto z nuly nerobíme „zadarmo“.
     fee: fee > 0 ? formatEuroAmount(fee) : "",
+    teamSize: posterTeamSize(event),
     venue: place.venue,
     address: cityInAddress ? address : [address, city].filter(Boolean).join(", "),
   };
@@ -162,7 +175,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, fields: PosterFields, display
   const labelled = (label: string, value: string, size: number, column?: { width: number; x: number }) =>
     stack(
       [
-        textBlock(ctx, label, { family: body, weight: 600, size: 72, color: YELLOW, ...column }),
+        textBlock(ctx, label, { family: body, weight: 600, size: 68, color: YELLOW, ...column }),
         textBlock(ctx, value.toLocaleUpperCase("sk"), { family: display, size, color: LIGHT, ...column }),
       ],
       14
@@ -174,7 +187,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, fields: PosterFields, display
     const theme = textBlock(ctx, fields.theme.toLocaleUpperCase("sk"), {
       family: display, size: 300, color: DARK, width: CONTENT_WIDTH - 160,
     });
-    const label = textBlock(ctx, "Téma", { family: body, weight: 600, size: 72, color: DARK });
+    const label = textBlock(ctx, "Téma", { family: body, weight: 600, size: 68, color: DARK });
     const content = stack([label, theme], 8);
     rows.push({
       height: content.height + 110,
@@ -190,15 +203,16 @@ function drawPoster(ctx: CanvasRenderingContext2D, fields: PosterFields, display
 
   if (fields.date) rows.push(labelled("Dátum", fields.date, 290));
 
-  const pair = [
+  const details = [
     { label: "Čas", value: fields.time },
     { label: "Vstupné na hráča", value: fields.fee },
+    { label: "Hráčov v tíme", value: fields.teamSize },
   ].filter((item) => item.value);
-  if (pair.length) {
-    const width = CONTENT_WIDTH / pair.length;
-    const columns = pair.map((item, index) =>
+  if (details.length) {
+    const width = CONTENT_WIDTH / details.length;
+    const columns = details.map((item, index) =>
       labelled(item.label, item.value, 290, {
-        width: width - 60,
+        width: width - 40,
         x: (WIDTH - CONTENT_WIDTH) / 2 + width * (index + 0.5),
       })
     );

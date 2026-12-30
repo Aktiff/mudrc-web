@@ -177,6 +177,8 @@ export default async function AdminUdalostitPage() {
                     time: e.time,
                     entryFee: e.entryFee,
                     quizType: e.quizType,
+                    minPlayers: e.minPlayers,
+                    maxPlayers: e.maxPlayers,
                   }}
                 />
                 <FacebookEventPostButton slug={e.slug} />
