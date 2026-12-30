@@ -26,6 +26,7 @@ import TermRegistrationsBulkDelete from "@/components/admin/TermRegistrationsBul
 import QuizTypeField from "@/components/admin/QuizTypeField";
 import { DEFAULT_QUIZ_TYPE, normalizeQuizTypeLabel, quizTypeFromLibraryTitle, quizTypeOrDefault, rememberQuizTypes, STANDARD_QUIZ_TYPES, splitVenueQuizType, venueQuizLabel } from "@/lib/quiz-type";
 import FacebookEventPostButton from "@/components/admin/FacebookEventPostButton";
+import VenuePosterButton from "@/components/admin/VenuePosterButton";
 import AdminNotePanel from "@/components/admin/AdminNotePanel";
 import ModeratorGrantsPanel from "@/components/admin/ModeratorGrantsPanel";
 import QuizScoreRows from "@/components/admin/QuizScoreRows";
@@ -1484,7 +1485,8 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       </div>
 
       {!isNew && isOwner && (
-        <div className="mb-6">
+        <div className="mb-6 space-y-3">
+          <VenuePosterButton event={form} disabled={!form.slug} />
           <FacebookEventPostButton slug={params.slug} />
         </div>
       )}
