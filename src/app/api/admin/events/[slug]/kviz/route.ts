@@ -14,7 +14,7 @@ import {
 import { revalidatePublicEventPaths } from "@/lib/revalidate-public";
 import { nextGeneralDateSkippingSpecials } from "@/lib/future-quizzes";
 import { quizTypeOrDefault } from "@/lib/quiz-type";
-import { requireScoreCreateAccess, scoreSaverFields } from "@/lib/admin-permissions";
+import { eventForSession, requireScoreCreateAccess, scoreSaverFields } from "@/lib/admin-permissions";
 import { moderatorCanAccessQuiz } from "@/lib/moderator-grants";
 import {
   hasQuizForDate,
@@ -185,7 +185,7 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
   return NextResponse.json({
     ok: true,
     winnerTeam,
-    event: saved,
+    event: saved && eventForSession(session, saved),
     ligaPoints: responseLigaPoints,
     canvasQuiz: isCanvasLibraryQuiz(normalizedLibraryQuizId),
     nextEventDate,

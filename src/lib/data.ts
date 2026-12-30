@@ -35,6 +35,8 @@ export type QuizEvent = {
    * Never shown on the public site and never creates a registrable term.
    */
   adminNote?: string;
+  /** Telefón majiteľa podniku na WhatsApp. Súkromné: vidí ho len majiteľ webu, nie moderátor ani verejný web. */
+  ownerPhone?: string;
   /** Tematický kvíz má nad bežnými pravidlami vlastné špeciálne pravidlá. */
   thematic?: boolean;
   specialRules?: StoredQuizRule[];

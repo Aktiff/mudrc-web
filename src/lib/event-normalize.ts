@@ -64,6 +64,7 @@ export function normalizeNewEvent(body: Partial<QuizEvent> & { venue?: string })
     thematic: body.thematic === true,
     specialRules: normalizeQuizRules(body.specialRules),
     adminNote: String(body.adminNote ?? "").trim(),
+    ownerPhone: String(body.ownerPhone ?? "").trim(),
     maxPlayers: Number(body.maxPlayers) || 8,
     minPlayers: Number(body.minPlayers) || 2,
     rounds: Number(body.rounds) || 4,

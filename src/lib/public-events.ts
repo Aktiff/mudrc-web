@@ -8,7 +8,7 @@ import { readEvents } from "@/lib/storage";
 
 /** Drop admin-only fields before anything public sees the event. */
 export function toPublicEvent(event: QuizEvent): QuizEvent {
-  const { adminNote: _note, futureQuizzes: _extras, ...publicEvent } = event;
+  const { adminNote: _note, ownerPhone: _phone, futureQuizzes: _extras, ...publicEvent } = event;
   return publicEvent;
 }
 

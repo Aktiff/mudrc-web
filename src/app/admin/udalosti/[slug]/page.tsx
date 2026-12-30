@@ -40,6 +40,7 @@ import {
   playedQuizLabel,
 } from "@/lib/quiz-result-library";
 import { useAdminSession } from "@/hooks/useAdminSession";
+import { toSmsNumber } from "@/lib/sms-number";
 
 type Tab = "info" | "liga" | "vysledky" | "pravidla" | "pridat" | "registracie" | "anketa" | "moderatori";
 
@@ -78,6 +79,7 @@ function normalizeEvent(ev: QuizEvent): QuizEvent {
     rules: normalizeQuizRules(ev.rules),
     specialRules: normalizeQuizRules(ev.specialRules),
     adminNote: typeof ev.adminNote === "string" ? ev.adminNote : "",
+    ownerPhone: typeof ev.ownerPhone === "string" ? ev.ownerPhone : "",
   };
 }
 
@@ -1669,6 +1671,25 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
               </span>
             </span>
           </label>
+          <div className="max-w-md min-w-0">
+            <label className="label" htmlFor="event-owner-phone">Telefón majiteľa (WhatsApp)</label>
+            <input
+              id="event-owner-phone"
+              className="input"
+              type="tel"
+              autoComplete="off"
+              value={form.ownerPhone ?? ""}
+              onChange={(e) => set("ownerPhone", e.target.value)}
+              placeholder="0905 123 456"
+            />
+            {form.ownerPhone?.trim() && !toSmsNumber(form.ownerPhone) ? (
+              <p className="text-red-600 text-xs mt-1.5">Toto nie je jedno platné telefónne číslo.</p>
+            ) : (
+              <p className="text-brand-muted text-xs mt-1.5">
+                Sem pôjde plagát cez „Poslať cez WhatsApp“. Číslo vidíš len ty, na webe sa nezobrazí.
+              </p>
+            )}
+          </div>
           <AdminNotePanel
             value={form.adminNote ?? ""}
             onChange={(adminNote) => set("adminNote", adminNote)}

@@ -16,6 +16,7 @@ import { isAssignedLibraryQuiz, normalizeResultLibraryQuizId } from "@/lib/quiz-
 import { revalidatePublicEventPaths } from "@/lib/revalidate-public";
 import { normalizeQuizTypeLabel } from "@/lib/quiz-type";
 import {
+  eventForSession,
   requireEventAccess,
   requireOwnerSession,
   requireQuizResultReadAccess,
@@ -263,7 +264,7 @@ export async function PUT(req: NextRequest, { params }: { params: { slug: string
 
     revalidatePath(`/liga/${params.slug}`);
 
-    return NextResponse.json({ ok: true, event: updated });
+    return NextResponse.json({ ok: true, event: eventForSession(sessionOrRes, updated) });
 
   } catch (error) {
 
