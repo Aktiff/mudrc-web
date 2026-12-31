@@ -5,6 +5,8 @@ import { ChevronLeft, Trash2, Pencil, X, Plus, Save } from "lucide-react";
 import type { QuizEvent, PastResultTeam } from "@/lib/data";
 import { TeamAutocomplete } from "@/components/TeamAutocomplete";
 import QuizScoreRows, { type QuizScoreRow } from "@/components/admin/QuizScoreRows";
+import ScoreRoundCountField from "@/components/admin/ScoreRoundCountField";
+import { resizeRoundScores, savedRoundCount, scoreRoundCount } from "@/lib/score-rounds";
 import { AdminDatePicker } from "@/components/AdminDatePicker";
 import LibraryQuizPicker from "@/components/LibraryQuizPicker";
 import { CANVAS_LIBRARY_QUIZ_ID, isCanvasLibraryQuiz } from "@/lib/quiz-result-library";
@@ -165,7 +167,7 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
     setKnownTeams((current) =>
       Array.from(new Set([...current, ...data.event.leagueTable.map((entry) => entry.teamName)]))
     );
-    setRounds(data.event.rounds || 4);
+    setRounds(savedRoundCount(data.result.teams, data.event.rounds || 4));
     setResult(data.result as ResultDetail);
     setAssignmentLibraryQuizId(data.result.libraryQuizId ?? CANVAS_LIBRARY_QUIZ_ID);
     setLoading(false);
@@ -208,12 +210,14 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
   const startEdit = () => {
     if (!result) return;
     setEditDate(result.date);
+    const editRounds = savedRoundCount(result.teams, rounds);
+    setRounds(editRounds);
     setEditTeams(
       [...result.teams]
         .sort((a, b) => b.total - a.total)
         .map((t) => ({
           name: t.teamName,
-          scores: t.rounds?.length ? [...t.rounds] : Array(rounds).fill(0),
+          scores: resizeRoundScores(t.rounds, editRounds),
           players: t.players && t.players > 0 ? t.players : 0,
         }))
     );
@@ -314,7 +318,7 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
   const fmtNum = (v: number) => v % 1 === 0 ? v : Number(v.toFixed(2));
 
   return (
-    <div className="max-w-2xl w-full min-w-0">
+    <div className={`${editing && rounds > 4 ? "max-w-4xl" : "max-w-2xl"} w-full min-w-0`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div className="flex items-center gap-3 min-w-0">
           <Link href={backUrl} className="text-brand-muted hover:text-brand-text transition-colors shrink-0">
@@ -361,9 +365,20 @@ export default function AdminQuizDetailPage({ params }: { params: { slug: string
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="mb-4">
-            <label className="label">Dátum</label>
-            <div className="max-w-xs"><AdminDatePicker value={editDate} onChange={setEditDate} /></div>
+          <div className="mb-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label">Dátum</label>
+              <AdminDatePicker value={editDate} onChange={setEditDate} />
+            </div>
+            <ScoreRoundCountField
+              id="edit-score-round-count"
+              value={rounds}
+              onChange={(next) => {
+                const nextRounds = scoreRoundCount(next);
+                setRounds(nextRounds);
+                setEditTeams((rows) => rows.map((row) => ({ ...row, scores: resizeRoundScores(row.scores, nextRounds) })));
+              }}
+            />
           </div>
           <div className="mb-4">
             <QuizScoreRows
