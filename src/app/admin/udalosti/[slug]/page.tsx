@@ -30,6 +30,8 @@ import VenuePosterButton from "@/components/admin/VenuePosterButton";
 import AdminNotePanel from "@/components/admin/AdminNotePanel";
 import ModeratorGrantsPanel from "@/components/admin/ModeratorGrantsPanel";
 import QuizScoreRows from "@/components/admin/QuizScoreRows";
+import ScoreRoundCountField from "@/components/admin/ScoreRoundCountField";
+import { resizeRoundScores, scoreRoundCount } from "@/lib/score-rounds";
 import { futureQuizMatchesDate, groupRegistrationsByTerm, nearestUpcomingNight, registrationGroupsForTerm, registrationGroupsWithTeams, registrationMoveTargets, type RegistrationTermGroup } from "@/lib/future-quizzes";
 import { RuleListEditor } from "@/components/admin/RuleListEditor";
 import { normalizeQuizRules } from "@/lib/quiz-rules";
@@ -210,8 +212,14 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
     return `${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")}.${d.getFullYear()}`;
   });
   type QuizTeamRow = { name: string; scores: number[]; players: number };
-  const emptyRow = (): QuizTeamRow => ({ name: "", scores: Array(4).fill(0), players: 0 });
-  const [quizTeams, setQuizTeams] = useState<QuizTeamRow[]>(Array.from({ length: 10 }, emptyRow));
+  const [scoringRounds, setScoringRounds] = useState(4);
+  const scoringRoundsChosen = useRef(false);
+  const emptyRow = (rounds = scoringRounds): QuizTeamRow => ({
+    name: "",
+    scores: Array(scoreRoundCount(rounds)).fill(0),
+    players: 0,
+  });
+  const [quizTeams, setQuizTeams] = useState<QuizTeamRow[]>(Array.from({ length: 10 }, () => emptyRow(4)));
   const [quizResult, setQuizResult] = useState<{ winnerTeam: string; ligaPoints: {name:string;total:number;liga:number}[] } | null>(null);
   const [quizSubmitting, setQuizSubmitting] = useState(false);
   const [quizMsg, setQuizMsg] = useState<{ text: string; ok: boolean } | null>(null);
@@ -344,7 +352,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       regs.forEach((reg, index) => {
         const players = parseRegistrationPlayerCount(reg.players);
         if (index < next.length) next[index] = { ...next[index], name: reg.teamName, players };
-        else next.push({ name: reg.teamName, scores: Array(form.rounds || 4).fill(0), players });
+        else next.push({ name: reg.teamName, scores: Array(scoringRounds).fill(0), players });
       });
       return next;
     });
@@ -422,7 +430,10 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       }
       setForm(normalizeEvent(savedEvent));
       setQuizResult(data);
-      setQuizTeams(Array.from({ length: 10 }, emptyRow));
+      const nextRounds = scoreRoundCount(savedEvent.rounds || 4);
+      scoringRoundsChosen.current = false;
+      setScoringRounds(nextRounds);
+      setQuizTeams(Array.from({ length: 10 }, () => emptyRow(nextRounds)));
       setLibraryQuizId("");
       const savedText = isCanvasLibraryQuiz(selectedLibraryQuizId)
         ? "Kvíz uložený do ligy (Canva, bez knižnice)."
@@ -513,11 +524,16 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
       loadEventFromServer(params.slug).then((ev) => {
         if (!ev) return;
         const locked = registrationOpenLock.current;
-        setForm(() => {
-          const next = normalizeEvent(locked === null ? ev : { ...ev, registrationOpen: locked });
-          setExternalEventEnabled(isExternalEvent(next));
-          return next;
-        });
+        const next = normalizeEvent(locked === null ? ev : { ...ev, registrationOpen: locked });
+        setForm(next);
+        setExternalEventEnabled(isExternalEvent(next));
+        if (!scoringRoundsChosen.current) {
+          const venueRounds = scoreRoundCount(next.rounds || 4);
+          setScoringRounds(venueRounds);
+          setQuizTeams((rows) =>
+            rows.map((row) => ({ ...row, scores: resizeRoundScores(row.scores, venueRounds) }))
+          );
+        }
       });
     }
     fetch(`/api/admin/events?_=${Date.now()}`, { cache: "no-store" })
@@ -1969,7 +1985,7 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
           >
             <Users className="w-4 h-4" /> Načítať tímy z registrácií
           </button>
-          <div className="grid gap-4 sm:grid-cols-2 mb-6">
+          <div className="grid gap-4 sm:grid-cols-3 mb-6">
             <div>
               <label className="label">Dátum kvízu</label>
               <AdminDatePicker value={quizDate} onChange={setQuizDate} />
@@ -1984,11 +2000,21 @@ export default function EditEventPage({ params }: { params: { slug: string } }) 
                 onRemember={rememberQuizType}
               />
             </div>
+            <ScoreRoundCountField
+              id="score-round-count"
+              value={scoringRounds}
+              onChange={(next) => {
+                const rounds = scoreRoundCount(next);
+                scoringRoundsChosen.current = true;
+                setScoringRounds(rounds);
+                setQuizTeams((rows) => rows.map((row) => ({ ...row, scores: resizeRoundScores(row.scores, rounds) })));
+              }}
+            />
           </div>
           <div className="mb-6">
             <QuizScoreRows
               rows={quizTeams}
-              rounds={form.rounds || 4}
+              rounds={scoringRounds}
               suggestions={teamNameSuggestions}
               onChange={updateQuizTeam}
               onRemove={removeQuizTeam}
